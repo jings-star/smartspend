@@ -1,21 +1,11 @@
 import 'package:flutter/material.dart';
+import '../services/category_store.dart';
+import '../services/transaction_repository.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/category_form_sheet.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/round_back_button.dart';
-
-class CategoryItem {
-  String name;
-  String transactions;
-  IconData icon;
-
-  CategoryItem({
-    required this.name,
-    required this.transactions,
-    required this.icon,
-  });
-}
 
 class CategoryScreen extends StatefulWidget {
   const CategoryScreen({super.key});
@@ -27,59 +17,15 @@ class CategoryScreen extends StatefulWidget {
 class _CategoryScreenState extends State<CategoryScreen> {
   bool isExpense = true;
 
-  final List<CategoryItem> expenseCategories = [
-    CategoryItem(
-      name: 'Food & Dining',
-      transactions: '128 transactions',
-      icon: Icons.lunch_dining,
-    ),
-    CategoryItem(
-      name: 'Shopping',
-      transactions: '54 transactions',
-      icon: Icons.shopping_bag,
-    ),
-    CategoryItem(
-      name: 'Transport',
-      transactions: '76 transactions',
-      icon: Icons.directions_bus,
-    ),
-    CategoryItem(
-      name: 'Entertainment',
-      transactions: '31 transactions',
-      icon: Icons.movie,
-    ),
-    CategoryItem(
-      name: 'Other',
-      transactions: '9 transactions',
-      icon: Icons.more_horiz,
-    ),
-  ];
+  // The one shared list of categories (also read by Add / Quick add / Edit).
+  final _store = CategoryStore.instance;
 
-  final List<CategoryItem> incomeCategories = [
-    CategoryItem(
-      name: 'Salary',
-      transactions: '12 transactions',
-      icon: Icons.work,
-    ),
-    CategoryItem(
-      name: 'Business',
-      transactions: '8 transactions',
-      icon: Icons.store,
-    ),
-    CategoryItem(
-      name: 'Investment',
-      transactions: '5 transactions',
-      icon: Icons.trending_up,
-    ),
-    CategoryItem(
-      name: 'Other Income',
-      transactions: '3 transactions',
-      icon: Icons.account_balance_wallet,
-    ),
-  ];
+  List<CategoryDef> get categories => _store.list(isExpense);
 
-  List<CategoryItem> get categories =>
-      isExpense ? expenseCategories : incomeCategories;
+  /// How many saved transactions use this category.
+  int _count(String name) => TransactionRepository.instance.items
+      .where((t) => t.category == name)
+      .length;
 
   void _toast(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -90,7 +36,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   }
 
   /// Opens the add / edit sheet. Pass a category to edit it.
-  Future<void> showCategoryDialog({CategoryItem? category}) async {
+  Future<void> showCategoryDialog({CategoryDef? category}) async {
     final result = await showCategoryFormSheet(
       context,
       initialName: category?.name,
@@ -103,25 +49,17 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
     if (!mounted || result == null) return;
 
-    setState(() {
-      if (category == null) {
-        categories.add(
-          CategoryItem(
-            name: result.name,
-            transactions: '0 transactions',
-            icon: result.icon,
-          ),
-        );
-      } else {
-        category.name = result.name;
-        category.icon = result.icon;
-      }
-    });
+    if (category == null) {
+      _store.add(isExpense, result.name, result.icon);
+    } else {
+      _store.update(category, result.name, result.icon);
+    }
+    setState(() {});
 
     _toast(category == null ? 'Category added' : 'Category updated');
   }
 
-  Future<void> deleteCategory(CategoryItem category) async {
+  Future<void> deleteCategory(CategoryDef category) async {
     final confirm = await showConfirmDeleteDialog(
       context,
       title: 'Delete this category?',
@@ -130,9 +68,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
     );
 
     if (confirm && mounted) {
-      setState(() {
-        categories.remove(category);
-      });
+      _store.remove(isExpense, category);
+      setState(() {});
       _toast('Category deleted');
     }
   }
@@ -296,7 +233,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
     );
   }
 
-  Widget _categoryRow(CategoryItem category) {
+  Widget _categoryRow(CategoryDef category) {
+    final count = _count(category.name);
     return Container(
       height: 64,
       decoration: const BoxDecoration(
@@ -338,7 +276,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      category.transactions,
+                      '$count ${count == 1 ? 'transaction' : 'transactions'}',
                       style: const TextStyle(
                         color: Color(0xFF978778),
                         fontSize: 10,

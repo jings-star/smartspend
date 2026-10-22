@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/currency_data.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
@@ -41,7 +42,7 @@ class SummaryCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              'RM ${amount.toStringAsFixed(2)}',
+              Money.format(amount), // symbol follows the selected currency
               style: AppTheme.heading(16, color: amountColor),
             ),
           ),

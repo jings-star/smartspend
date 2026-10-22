@@ -5,7 +5,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/icon_badge.dart';
-import '../widgets/info_banner.dart';
 import '../widgets/outline_action_button.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/round_back_button.dart';
@@ -43,6 +42,58 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  /// Pop-up shown after the reset link is sent.
+  Future<void> _showSuccessDialog(String email) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.paper,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const IconBadge(
+                icon: Icons.mark_email_read_outlined,
+                background: AppColors.sageTint,
+                iconColor: AppColors.sage,
+              ),
+              const SizedBox(height: 16),
+              Text('Check your email',
+                  textAlign: TextAlign.center, style: AppTheme.heading(22)),
+              const SizedBox(height: 10),
+              Text(
+                'Reset link sent to',
+                textAlign: TextAlign.center,
+                style: AppTheme.body(13, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                email,
+                textAlign: TextAlign.center,
+                style: AppTheme.body(14, weight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'The link expires in 1 hour. Check your spam folder if you don\'t see it.',
+                textAlign: TextAlign.center,
+                style: AppTheme.body(12, color: AppColors.textFaint),
+              ),
+              const SizedBox(height: 22),
+              PrimaryButton(
+                label: 'OK',
+                color: AppColors.sage,
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _sendLink() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -52,7 +103,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await _auth.sendPasswordReset(email: email);
       if (!mounted) return;
       setState(() => _linkSent = true);
-      _showMessage('Reset link sent to $email');
+      await _showSuccessDialog(email);
     } catch (e) {
       if (!mounted) return;
       _showMessage(e.toString());
@@ -108,10 +159,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         child: Text(
                           "Enter the email on your account and we'll send a link to reset it.",
                           textAlign: TextAlign.center,
-                          style: AppTheme.body(
-                            13,
-                            color: AppColors.textMuted,
-                          ),
+                          style: AppTheme.body(13, color: AppColors.textMuted),
                         ),
                       ),
                       const SizedBox(height: 28),
@@ -120,6 +168,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.done,
                         validator: Validators.email,
+                        onFieldSubmitted: (_) => _loading ? null : _sendLink(),
                         style: AppTheme.body(15),
                         cursorColor: AppColors.terracotta,
                         decoration: InputDecoration(
@@ -128,10 +177,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           floatingLabelStyle: labelStyle,
                           floatingLabelBehavior: FloatingLabelBehavior.always,
                           hintText: 'name@example.com',
-                          hintStyle: AppTheme.body(
-                            15,
-                            color: AppColors.textFaint,
-                          ),
+                          hintStyle:
+                              AppTheme.body(15, color: AppColors.textFaint),
                           filled: true,
                           fillColor: AppColors.paper,
                           contentPadding: const EdgeInsets.symmetric(
@@ -146,9 +193,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           errorStyle: AppTheme.body(12, color: AppColors.coral),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                  
                       const SizedBox(height: 16),
                       PrimaryButton(
-                        label: 'Send reset link',
+                        label: _linkSent ? 'Resend link' : 'Send reset link',
                         loading: _loading,
                         onPressed: _sendLink,
                       ),
@@ -163,11 +212,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
               ),
             ),
-            if (_linkSent)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 0, 24, 24),
-                child: InfoBanner(text: 'Link expires in 15 minutes!'),
-              ),
           ],
         ),
       ),

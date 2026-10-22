@@ -5,6 +5,9 @@ import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/split_sheet.dart';
 import '../services/category_helper.dart';
+import '../services/category_store.dart';
+import '../services/currency_data.dart';
+import '../services/transaction_repository.dart';
 
 const _months = [
   'Jan',
@@ -20,8 +23,6 @@ const _months = [
   'Nov',
   'Dec',
 ];
-
-const _incomeCategories = ['Salary', 'Allowance', 'Gift', 'Other'];
 
 /// Full-entry form. Pops with a `List<TransactionItem>` (1 item, or one per
 /// split line) when saved.
@@ -104,6 +105,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.paper,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -124,10 +126,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: emoji
-                            ? Text(
-                                kCategoryEmoji[o] ?? '📦',
-                                style: const TextStyle(fontSize: 20),
-                              )
+                            ? (kCategoryEmoji[o] != null
+                                  ? Text(
+                                      kCategoryEmoji[o]!,
+                                      style: const TextStyle(fontSize: 20),
+                                    )
+                                  : Icon(
+                                      CategoryStore.instance.iconFor(o),
+                                      color: AppColors.terracotta,
+                                    ))
                             : null,
                         title: Text(
                           o,
@@ -180,28 +187,28 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       (a.amount - b.amount).abs() < 0.005;
 
   /// Runs when the user finishes typing in Notes (e.g. "Starbucks RM18.50").
-Future<void> _suggestFromNote() async {
-  final text = _notesCtrl.text.trim();
-  if (text.isEmpty || _category != null) return; // don't override the user's choice
+  Future<void> _suggestFromNote() async {
+    final text = _notesCtrl.text.trim();
+    if (text.isEmpty || _category != null) return; // don't override the user's choice
 
-  final r = await suggestFromText(text);
-  if (r == null || !mounted) return;
+    final r = await suggestFromText(text);
+    if (r == null || !mounted) return;
 
-  final newType = r['type'] == 'income' ? TxType.income : TxType.expense;
-  final cats = newType == TxType.expense ? kExpenseCategories : _incomeCategories;
-  final cat = r['category'] as String?;
-  final amt = r['amount'];
-  final title = (r['title'] as String?)?.trim() ?? '';
+    final newType = r['type'] == 'income' ? TxType.income : TxType.expense;
+    final cats = CategoryStore.instance.names(newType == TxType.expense);
+    final cat = r['category'] as String?;
+    final amt = r['amount'];
+    final title = (r['title'] as String?)?.trim() ?? '';
 
-  setState(() {
-    _type = newType;
-    if (cat != null && cats.contains(cat)) _category = cat;
-    if (amt != null && _amountCtrl.text.trim().isEmpty && !_amountLocked) {
-      _amountCtrl.text = _fmtAmt((amt as num).toDouble());
-      if (title.isNotEmpty) _notesCtrl.text = title; // "Starbucks RM18.50" becomes "Starbucks"
-    }
-  });
-}
+    setState(() {
+      _type = newType;
+      if (cat != null && cats.contains(cat)) _category = cat;
+      if (amt != null && _amountCtrl.text.trim().isEmpty && !_amountLocked) {
+        _amountCtrl.text = _fmtAmt((amt as num).toDouble());
+        if (title.isNotEmpty) _notesCtrl.text = title; // "Starbucks RM18.50" becomes "Starbucks"
+      }
+    });
+  }
 
   Future<void> _save() async {
     final total = double.tryParse(_amountCtrl.text.trim());
@@ -250,11 +257,16 @@ Future<void> _suggestFromNote() async {
       );
     }
 
-    // Duplicate check: collect the new items that clash with saved ones.
+    // Duplicate check: use the list passed in, or read the saved
+    // transactions directly so it works wherever this screen is opened from.
+    final saved = widget.existing.isNotEmpty
+        ? widget.existing
+        : TransactionRepository.instance.items;
+
     final clashingNew = <TransactionItem>[];
     final clashingOld = <TransactionItem>[];
     for (final n in items) {
-      final matches = widget.existing.where((e) => _isDuplicate(e, n)).toList();
+      final matches = saved.where((e) => _isDuplicate(e, n)).toList();
       if (matches.isEmpty) continue;
       clashingNew.add(n);
       for (final m in matches) {
@@ -281,7 +293,8 @@ Future<void> _suggestFromNote() async {
   @override
   Widget build(BuildContext context) {
     final isExpense = _type == TxType.expense;
-    final categories = isExpense ? kExpenseCategories : _incomeCategories;
+    // Shared list: whatever the user set up on the Categories page.
+    final categories = CategoryStore.instance.names(isExpense);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -361,7 +374,7 @@ Future<void> _suggestFromNote() async {
                       decoration: InputDecoration(
                         isDense: true,
                         border: InputBorder.none,
-                        prefixText: 'RM ',
+                        prefixText: '${Money.symbol} ',
                         prefixStyle: AppTheme.body(
                           14,
                           weight: FontWeight.w700,
@@ -555,7 +568,7 @@ Future<void> _suggestFromNote() async {
                         ),
                       ),
                       Text(
-                        'RM ${_fmtAmt(_splits[i].amount)}',
+                        '${Money.symbol} ${_fmtAmt(_splits[i].amount)}',
                         style: AppTheme.body(
                           13,
                           weight: FontWeight.w800,
@@ -839,7 +852,7 @@ class _DuplicateDialog extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            '${isExpense ? '-' : '+'} RM ${t.amount.toStringAsFixed(2)}',
+            '${isExpense ? '-' : '+'} ${Money.format(t.amount)}',
             style: AppTheme.body(
               13,
               weight: FontWeight.w800,

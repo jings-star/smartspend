@@ -2,10 +2,22 @@ import 'package:flutter/material.dart';
 import '../models/transaction_item.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../services/category_store.dart';
+import '../services/currency_data.dart';
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// One line of a split transaction.
@@ -73,7 +85,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       .toList();
 
   late final _amountCtrl = TextEditingController(
-      text: widget.amount.toStringAsFixed(2));
+    text: widget.amount.toStringAsFixed(2),
+  );
   late final _notesCtrl = TextEditingController(text: widget.notes);
 
   // Controllers for split amount fields, kept in sync with _splits.
@@ -106,21 +119,24 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
   double get _splitTotal => _splits.fold(0, (s, e) => s + e.amount);
 
+  /// The shared list set up on the Categories page.
   List<String> get _categoryOptions =>
-      _type == TxType.income ? const ['Income'] : kExpenseCategories;
+      CategoryStore.instance.names(_type == TxType.expense);
 
   void _setType(TxType t) {
     setState(() {
       _type = t;
-      if (!_categoryOptions.contains(_category)) {
-        _category = _categoryOptions.first;
+      final options = _categoryOptions;
+      if (options.isNotEmpty && !options.contains(_category)) {
+        _category = options.first;
       }
     });
   }
 
   String get _dateLabel {
     final now = DateTime.now();
-    final isToday = _date.year == now.year &&
+    final isToday =
+        _date.year == now.year &&
         _date.month == now.month &&
         _date.day == now.day;
     final base = '${_date.day} ${_months[_date.month - 1]}';
@@ -137,13 +153,29 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     if (picked != null) setState(() => _date = picked);
   }
 
-  Future<String?> _pickFromList(String title, List<String> options,
-      {Map<String, String>? emojis}) {
+  /// Small leading widget: emoji for built-in categories, icon for custom ones.
+  Widget _catLeading(String name, {double size = 20}) {
+    final e = kCategoryEmoji[name];
+    if (e != null) return Text(e, style: TextStyle(fontSize: size));
+    return Icon(
+      CategoryStore.instance.iconFor(name),
+      size: size,
+      color: AppColors.terracotta,
+    );
+  }
+
+  Future<String?> _pickFromList(
+    String title,
+    List<String> options, {
+    bool categoryIcons = false,
+  }) {
     return showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.background,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -154,12 +186,14 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             for (final o in options)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: emojis != null
-                    ? Text(emojis[o] ?? '', style: const TextStyle(fontSize: 20))
-                    : null,
-                title: Text(o,
-                    style: const TextStyle(
-                        color: AppColors.text, fontWeight: FontWeight.w600)),
+                leading: categoryIcons ? _catLeading(o) : null,
+                title: Text(
+                  o,
+                  style: const TextStyle(
+                    color: AppColors.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 onTap: () => Navigator.pop(context, o),
               ),
           ],
@@ -169,8 +203,11 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   }
 
   Future<void> _pickCategory() async {
-    final c = await _pickFromList('Category', _categoryOptions,
-        emojis: kCategoryEmoji);
+    final c = await _pickFromList(
+      'Category',
+      _categoryOptions,
+      categoryIcons: true,
+    );
     if (c != null) setState(() => _category = c);
   }
 
@@ -180,15 +217,26 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   }
 
   Future<void> _pickSplitCategory(int i) async {
-    final c = await _pickFromList('Category', _categoryOptions,
-        emojis: kCategoryEmoji);
+    final c = await _pickFromList(
+      'Category',
+      _categoryOptions,
+      categoryIcons: true,
+    );
     if (c != null) setState(() => _splits[i].category = c);
   }
 
   void _addSplit() {
-    final remaining = (_amount - _splitTotal).clamp(0, double.infinity).toDouble();
+    final remaining = (_amount - _splitTotal)
+        .clamp(0, double.infinity)
+        .toDouble();
+    final options = _categoryOptions;
     setState(() {
-      _splits.add(SplitLine(category: kExpenseCategories.first, amount: remaining));
+      _splits.add(
+        SplitLine(
+          category: options.isNotEmpty ? options.first : _category,
+          amount: remaining,
+        ),
+      );
       _splitCtrls.add(TextEditingController(text: _fmt(remaining)));
     });
   }
@@ -205,7 +253,11 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       _split = on;
       if (on && _splits.isEmpty) {
         // Start with two lines so the card looks like the design.
-        for (final c in ['Food', 'Personal Care']) {
+        final options = _categoryOptions;
+        for (var k = 0; k < 2; k++) {
+          final c = options.isEmpty
+              ? _category
+              : options[k < options.length ? k : 0];
           _splits.add(SplitLine(category: c, amount: 0));
           _splitCtrls.add(TextEditingController(text: '0'));
         }
@@ -226,7 +278,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       }
       if ((_splitTotal - amount).abs() > 0.005) {
         _snack(
-            'Splits total RM ${_splitTotal.toStringAsFixed(2)} but amount is RM ${amount.toStringAsFixed(2)}');
+          'Splits total ${Money.format(_splitTotal)} but amount is ${Money.format(amount)}',
+        );
         return;
       }
     }
@@ -244,8 +297,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     );
   }
 
-  void _snack(String msg) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(msg)));
+  void _snack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   // ---------- build ----------
 
@@ -273,13 +326,18 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: AppColors.border),
                         ),
-                        child: const Icon(Icons.chevron_left,
-                            size: 20, color: AppColors.text),
+                        child: const Icon(
+                          Icons.chevron_left,
+                          size: 20,
+                          color: AppColors.text,
+                        ),
                       ),
                     ),
                   ),
-                  Text('Edit Transaction',
-                      style: AppTheme.heading(17, color: AppColors.text)),
+                  Text(
+                    'Edit Transaction',
+                    style: AppTheme.heading(17, color: AppColors.text),
+                  ),
                 ],
               ),
             ),
@@ -291,66 +349,82 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
-                    Row(children: [
-                      Expanded(child: _typeChip('Expense', TxType.expense)),
-                      const SizedBox(width: 10),
-                      Expanded(child: _typeChip('Income', TxType.income)),
-                    ]),
+                    Row(
+                      children: [
+                        Expanded(child: _typeChip('Expense', TxType.expense)),
+                        const SizedBox(width: 10),
+                        Expanded(child: _typeChip('Income', TxType.income)),
+                      ],
+                    ),
                     const SizedBox(height: 12),
                     _fieldCard(
-                      child: Row(children: [
-                        _label('Amount'),
-                        const Spacer(),
-                        const Text('RM ',
-                            style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.text)),
-                        IntrinsicWidth(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 40),
-                            child: TextField(
-                              controller: _amountCtrl,
-                              textAlign: TextAlign.right,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                  decimal: true),
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.text),
-                              decoration: _bare,
+                      child: Row(
+                        children: [
+                          _label('Amount'),
+                          const Spacer(),
+                          Text(
+                            '${Money.symbol} ',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.text,
                             ),
                           ),
-                        ),
-                      ]),
+                          IntrinsicWidth(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 40),
+                              child: TextField(
+                                controller: _amountCtrl,
+                                textAlign: TextAlign.right,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                onChanged: (_) => setState(() {}),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                ),
+                                decoration: _bare,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _fieldCard(
                       onTap: _pickDate,
-                      child: Row(children: [
-                        _label('Date'),
-                        const Spacer(),
-                        _value(_dateLabel),
-                      ]),
+                      child: Row(
+                        children: [
+                          _label('Date'),
+                          const Spacer(),
+                          _value(_dateLabel),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _fieldCard(
                       onTap: _pickCategory,
-                      child: Row(children: [
-                        _label('Category'),
-                        const Spacer(),
-                        _categoryChip(_category),
-                      ]),
+                      child: Row(
+                        children: [
+                          _label('Category'),
+                          const Spacer(),
+                          _categoryChip(_category),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _fieldCard(
                       onTap: _pickPayment,
-                      child: Row(children: [
-                        _label('Payment method'),
-                        const Spacer(),
-                        _value(_payment),
-                      ]),
+                      child: Row(
+                        children: [
+                          _label('Payment method'),
+                          const Spacer(),
+                          _value(_payment),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 10),
                     _fieldCard(
@@ -359,45 +433,52 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Notes',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textFaint)),
+                          const Text(
+                            'Notes',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textFaint,
+                            ),
+                          ),
                           TextField(
                             controller: _notesCtrl,
                             style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.text),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
                             decoration: _bare.copyWith(hintText: 'Add a note'),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(children: [
-                      const Text('Split transaction',
+                    Row(
+                      children: [
+                        const Text(
+                          'Split transaction',
                           style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.text)),
-                      const Spacer(),
-                      Switch(
-                        value: _split,
-                        onChanged: _toggleSplit,
-                        activeColor: Colors.white,
-                        activeTrackColor: AppColors.terracotta,
-                        inactiveTrackColor: AppColors.border,
-                        inactiveThumbColor: Colors.white,
-                        trackOutlineColor:
-                            const WidgetStatePropertyAll(Colors.transparent),
-                      ),
-                    ]),
-                    if (_split) ...[
-                      const SizedBox(height: 4),
-                      _splitCard(),
-                    ],
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
+                          ),
+                        ),
+                        const Spacer(),
+                        Switch(
+                          value: _split,
+                          onChanged: _toggleSplit,
+                          activeColor: Colors.white,
+                          activeTrackColor: AppColors.terracotta,
+                          inactiveTrackColor: AppColors.border,
+                          inactiveThumbColor: Colors.white,
+                          trackOutlineColor: const WidgetStatePropertyAll(
+                            Colors.transparent,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_split) ...[const SizedBox(height: 4), _splitCard()],
                     const SizedBox(height: 24),
                     SizedBox(
                       height: 52,
@@ -409,11 +490,16 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                           elevation: 6,
                           shadowColor: AppColors.sage.withOpacity(0.4),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(26)),
+                            borderRadius: BorderRadius.circular(26),
+                          ),
                         ),
-                        child: const Text('Save changes',
-                            style: TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w800)),
+                        child: const Text(
+                          'Save changes',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -447,14 +533,18 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           color: selected ? AppColors.sage.withOpacity(0.15) : AppColors.paper,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-              color: selected ? AppColors.sage : AppColors.border,
-              width: selected ? 1.5 : 1),
+            color: selected ? AppColors.sage : AppColors.border,
+            width: selected ? 1.5 : 1,
+          ),
         ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: selected ? AppColors.text : AppColors.textMuted)),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.text : AppColors.textMuted,
+          ),
+        ),
       ),
     );
   }
@@ -482,15 +572,23 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     );
   }
 
-  Widget _label(String s) => Text(s,
-      style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: AppColors.textMuted));
+  Widget _label(String s) => Text(
+    s,
+    style: const TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: AppColors.textMuted,
+    ),
+  );
 
-  Widget _value(String s) => Text(s,
-      style: const TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text));
+  Widget _value(String s) => Text(
+    s,
+    style: const TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      color: AppColors.text,
+    ),
+  );
 
   Widget _categoryChip(String name) {
     return Container(
@@ -499,15 +597,21 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         color: AppColors.terracotta.withOpacity(0.15),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(kCategoryEmoji[name] ?? '📦', style: const TextStyle(fontSize: 12)),
-        const SizedBox(width: 5),
-        Text(name,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _catLeading(name, size: 12),
+          const SizedBox(width: 5),
+          Text(
+            name,
             style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.terracottaDark)),
-      ]),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.terracottaDark,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -520,85 +624,107 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
-      child: Column(children: [
-        for (var i = 0; i < _splits.length; i++) ...[
-          if (i > 0) const Divider(height: 1, color: AppColors.border),
-          SizedBox(
-            height: 44,
-            child: Row(children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _pickSplitCategory(i),
-                  behavior: HitTestBehavior.opaque,
-                  child: Row(children: [
-                    Text(kCategoryEmoji[_splits[i].category] ?? '📦',
-                        style: const TextStyle(fontSize: 13)),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(_splits[i].category,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.text)),
+      child: Column(
+        children: [
+          for (var i = 0; i < _splits.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: AppColors.border),
+            SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _pickSplitCategory(i),
+                      behavior: HitTestBehavior.opaque,
+                      child: Row(
+                        children: [
+                          _catLeading(_splits[i].category, size: 13),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _splits[i].category,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.text,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ]),
-                ),
-              ),
-              const Text('RM ',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.terracottaDark)),
-              SizedBox(
-                width: 52,
-                child: TextField(
-                  controller: _splitCtrls[i],
-                  textAlign: TextAlign.right,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  onChanged: (v) =>
-                      setState(() => _splits[i].amount = double.tryParse(v) ?? 0),
-                  style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.terracottaDark),
-                  decoration: _bare,
-                ),
-              ),
-              if (_splits.length > 2)
-                GestureDetector(
-                  onTap: () => _removeSplit(i),
-                  child: const Padding(
-                    padding: EdgeInsets.only(left: 8),
-                    child: Icon(Icons.close,
-                        size: 16, color: AppColors.textFaint),
                   ),
-                ),
-            ]),
-          ),
-        ],
-        const Divider(height: 1, color: AppColors.border),
-        TextButton(
-          onPressed: _addSplit,
-          child: const Text('+ Add split',
+                  Text(
+                    '${Money.symbol} ',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.terracottaDark,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 52,
+                    child: TextField(
+                      controller: _splitCtrls[i],
+                      textAlign: TextAlign.right,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (v) => setState(
+                        () => _splits[i].amount = double.tryParse(v) ?? 0,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.terracottaDark,
+                      ),
+                      decoration: _bare,
+                    ),
+                  ),
+                  if (_splits.length > 2)
+                    GestureDetector(
+                      onTap: () => _removeSplit(i),
+                      child: const Padding(
+                        padding: EdgeInsets.only(left: 8),
+                        child: Icon(
+                          Icons.close,
+                          size: 16,
+                          color: AppColors.textFaint,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const Divider(height: 1, color: AppColors.border),
+          TextButton(
+            onPressed: _addSplit,
+            child: const Text(
+              '+ Add split',
               style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.terracottaDark)),
-        ),
-        if (diff.abs() > 0.005)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              diff > 0
-                  ? 'RM ${diff.toStringAsFixed(2)} left to allocate'
-                  : 'Over by RM ${(-diff).toStringAsFixed(2)}',
-              style: const TextStyle(
-                  fontSize: 11, color: AppColors.textMuted),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.terracottaDark,
+              ),
             ),
           ),
-      ]),
+          if (diff.abs() > 0.005)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                diff > 0
+                    ? '${Money.format(diff)} left to allocate'
+                    : 'Over by ${Money.format(-diff)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

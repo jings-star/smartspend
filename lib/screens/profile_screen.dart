@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,16 +9,18 @@ import 'package:flutter/material.dart';
 import '../services/app_entry_preferences.dart';
 import '../services/guest_mode.dart';
 import '../services/preferences_store.dart';
+import '../services/profile_photo_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/guest_banner.dart';
 import '../widgets/logout_sheet.dart';
+import '../widgets/profile_avatar.dart';
 import 'category_screen.dart';
 import 'edit_profile_screen.dart';
-import 'login_screen.dart';
 import 'payment_methods_screen.dart';
 import 'preferences_screen.dart';
 import 'recurring_screen.dart';
+import '../widgets/primary_button.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -28,6 +31,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest';
+  Uint8List? _photo; // picture saved in Firestore
+  String? _photoUrl; // Google picture (if they logged in with Google)
   StreamSubscription<User?>? _authSub;
 
   bool get _isGuest => FirebaseAuth.instance.currentUser == null;
@@ -119,10 +124,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadUser() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      if (mounted) setState(() => _nickname = 'Guest');
+      if (mounted) {
+        setState(() {
+          _nickname = 'Guest';
+          _photo = null;
+          _photoUrl = null;
+        });
+      }
       return;
     }
     String name = user.displayName ?? user.email?.split('@').first ?? 'User';
+    Uint8List? photo;
     try {
       final doc = await FirebaseFirestore.instance
           .collection('users')
@@ -130,10 +142,80 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .get();
       final saved = doc.data()?['nickname'] as String?;
       if (saved != null && saved.trim().isNotEmpty) name = saved;
+      photo = ProfilePhotoService.decode(doc.data()?['photoBase64'] as String?);
     } catch (_) {
       // offline etc.: keep the fallback name
     }
-    if (mounted) setState(() => _nickname = name);
+    if (mounted) {
+      setState(() {
+        _nickname = name;
+        _photo = photo;
+        _photoUrl = user.photoURL;
+      });
+    }
+  }
+
+  /// Tap the avatar: choose from gallery, take a photo, or remove it.
+  Future<void> _changePhoto() async {
+    if (_isGuest) return _askToLogin();
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from gallery'),
+                onTap: () => Navigator.pop(ctx, 'gallery'),
+              ),
+              if (!kIsWeb)
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('Take a photo'),
+                  onTap: () => Navigator.pop(ctx, 'camera'),
+                ),
+              if (_photo != null)
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.coral,
+                  ),
+                  title: const Text(
+                    'Remove photo',
+                    style: TextStyle(color: AppColors.coral),
+                  ),
+                  onTap: () => Navigator.pop(ctx, 'remove'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    try {
+      if (action == 'remove') {
+        await ProfilePhotoService.remove();
+      } else {
+        final saved = await ProfilePhotoService.pickAndSave(
+          action == 'camera' ? PhotoSource.camera : PhotoSource.gallery,
+        );
+        if (!saved) return; // the user cancelled
+      }
+      await _loadUser(); // show the new picture
+    } on ProfilePhotoException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('Could not update your photo. Please try again.');
+    }
   }
 
   /// Guests cannot use account features: send them to log in.
@@ -175,24 +257,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Clears the whole stack and shows the login screen.
-  Future<void> _goToLogin() async {
+  /// Tells the app "this is not a guest", so AuthGate shows the Login screen
+  /// (not the landing page) once nobody is signed in.
+  /// We do NOT open LoginScreen ourselves: AuthGate does that.
+  Future<void> _prepareLoginScreen() async {
     GuestMode.isGuest.value = false;
     await AppEntryPreferences.chooseAccount();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false, // Back can't return to the app
-    );
   }
 
   Future<void> _logout() async {
     final confirmed = await showLogoutSheet(context);
     if (!confirmed || !mounted) return;
 
+    await _prepareLoginScreen();
     await FirebaseAuth.instance.signOut();
     PreferencesStore.reset();
-    await _goToLogin();
+    // No Navigator here: AuthGate sees that nobody is logged in and shows Login.
   }
 
   void _snack(String msg) {
@@ -289,9 +369,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .collection('users')
           .doc(user.uid)
           .delete();
+
+      await _prepareLoginScreen();
       await user.delete();
       PreferencesStore.reset();
-      await _goToLogin();
+      // AuthGate shows Login by itself once the account is gone.
     } on FirebaseAuthException catch (e) {
       _snack(e.message ?? 'Could not delete account.');
     } catch (_) {
@@ -308,139 +390,203 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: RefreshIndicator(
           onRefresh: _loadStats,
           child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            _TitleBar(),
-            const SizedBox(height: 16),
-            if (guest) const GuestBanner(),
-            _Header(
-              initial: _nickname.isEmpty ? '?' : _nickname[0].toUpperCase(),
-            ),
-            const SizedBox(height: 18),
-            _StatsCard(
-              days: _daysTracking,
-              logged: _logged,
-              thisMonth: _thisMonth,
-            ),
-            const SizedBox(height: 16),
-            _MenuCard(
-              items: [
-                _MenuItem(
-                  title: 'Edit profile',
-                  icon: Icons.manage_accounts_outlined,
-                  tint: AppColors.terracottaTint,
-                  onTap: () async {
-                    if (guest) return _askToLogin();
-                    await Navigator.push(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: [
+              _TitleBar(),
+              const SizedBox(height: 16),
+              if (guest) const GuestBanner(),
+              _Header(
+                name: _nickname,
+                initial: _nickname.isEmpty ? '?' : _nickname[0].toUpperCase(),
+                photoBytes: _photo,
+                photoUrl: _photoUrl,
+                onAvatarTap: _changePhoto,
+              ),
+              const SizedBox(height: 18),
+              _StatsCard(
+                days: _daysTracking,
+                logged: _logged,
+                thisMonth: _thisMonth,
+              ),
+              const SizedBox(height: 16),
+              _MenuCard(
+                items: [
+                  _MenuItem(
+                    title: 'Edit profile',
+                    icon: Icons.manage_accounts_outlined,
+                    tint: AppColors.terracottaTint,
+                    onTap: () async {
+                      if (guest) return _askToLogin();
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const EditProfileScreen(),
+                        ),
+                      );
+                      _loadUser(); // refresh name after editing
+                    },
+                  ),
+                  _MenuItem(
+                    title: 'Payment Method',
+                    icon: Icons.credit_card_outlined,
+                    tint: AppColors.terracottaTint,
+                    onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const EditProfileScreen(),
+                        builder: (_) => const PaymentMethodsScreen(),
                       ),
-                    );
-                    _loadUser(); // refresh name after editing
-                  },
-                ),
-                _MenuItem(
-                  title: 'Payment Method',
-                  icon: Icons.credit_card_outlined,
-                  tint: AppColors.terracottaTint,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const PaymentMethodsScreen(),
                     ),
                   ),
-                ),
-                _MenuItem(
-                  title: 'Preferences',
-                  icon: Icons.pie_chart_outline,
-                  tint: AppColors.sageTint,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const PreferencesScreen(),
+                  _MenuItem(
+                    title: 'Preferences',
+                    icon: Icons.pie_chart_outline,
+                    tint: AppColors.sageTint,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PreferencesScreen(),
+                      ),
                     ),
                   ),
-                ),
-                _MenuItem(
-                  title: 'Recurring Transactions',
-                  icon: Icons.event_repeat_outlined,
-                  tint: AppColors.goldTint,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const RecurringScreen()),
+                  _MenuItem(
+                    title: 'Recurring Transactions',
+                    icon: Icons.event_repeat_outlined,
+                    tint: AppColors.goldTint,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RecurringScreen(),
+                      ),
+                    ),
                   ),
-                ),
-                _MenuItem(
-                  title: 'Categories',
-                  icon: Icons.sell_outlined,
-                  tint: AppColors.coralTint,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CategoryScreen()),
+                  _MenuItem(
+                    title: 'Categories',
+                    icon: Icons.sell_outlined,
+                    tint: AppColors.coralTint,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CategoryScreen()),
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (!guest) ...[
+                _PillButton(
+                  label: 'Log out',
+                  icon: Icons.logout,
+                  color: AppColors.text,
+                  onTap: _logout,
+                ),
+                const SizedBox(height: 12),
+                _PillButton(
+                  label: 'Delete account',
+                  color: AppColors.coral,
+                  onTap: () => _confirmDelete(context),
                 ),
               ],
-            ),
-            const SizedBox(height: 16),
-            if (!guest) ...[
-              _PillButton(
-                label: 'Log out',
-                icon: Icons.logout,
-                color: AppColors.text,
-                onTap: _logout,
-              ),
-              const SizedBox(height: 12),
-              _PillButton(
-                label: 'Delete account',
-                color: AppColors.coral,
-                onTap: () => _confirmDelete(context),
-              ),
             ],
-          ],
-        ),
+          ),
         ),
       ),
     );
   }
 
-  void _confirmDelete(BuildContext context) {
-    showDialog(
+  Future<void> _confirmDelete(BuildContext context) async {
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Dialog(
         backgroundColor: AppColors.paper,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text('Delete account?', style: AppTheme.heading(20)),
-        content: Text(
-          'This permanently removes your account and data.',
-          style: AppTheme.body(13, color: AppColors.textMuted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              'Cancel',
-              style: AppTheme.body(13, weight: FontWeight.w700),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _deleteAccount();
-            },
-            child: Text(
-              'Delete',
-              style: AppTheme.body(
-                13,
-                weight: FontWeight.w700,
-                color: AppColors.coral,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Warning icon
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.coralTint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 24,
+                  color: AppColors.terracottaDark,
+                ),
               ),
-            ),
+
+              const SizedBox(height: 14),
+
+              // Dialog title
+              Text(
+                'Delete Account?',
+                style: AppTheme.heading(20),
+                textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 8),
+
+              // Dialog description
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'This permanently removes your account and data. '
+                  'This action cannot be undone.',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body(12, color: AppColors.textMuted),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // Cancel button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.paper,
+                    side: const BorderSide(color: AppColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                  ),
+                  child: Text(
+                    'Cancel',
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w700,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Delete button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: PrimaryButton(
+                  label: 'Delete Account',
+                  color: AppColors.coral,
+                  onPressed: () => Navigator.pop(ctx, true),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
+
+    if (ok == true && mounted) _deleteAccount();
   }
 }
 
@@ -458,71 +604,72 @@ class _TitleBar extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
+  final String name;
   final String initial;
-  const _Header({required this.initial});
+  final Uint8List? photoBytes;
+  final String? photoUrl;
+  final VoidCallback onAvatarTap;
+
+  const _Header({
+    required this.name,
+    required this.initial,
+    required this.photoBytes,
+    required this.photoUrl,
+    required this.onAvatarTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.backgroundDeep,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                initial,
-                style: AppTheme.heading(20, color: AppColors.terracottaDark),
-              ),
-            ),
-            Positioned(
-              right: -2,
-              bottom: -2,
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: const BoxDecoration(
-                  color: AppColors.terracotta,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.edit, size: 12, color: Colors.white),
-              ),
-            ),
-          ],
+        ProfileAvatar(
+          initial: initial,
+          photoBytes: photoBytes,
+          photoUrl: photoUrl,
+          size: 56,
+          showEditBadge: true,
+          onTap: onAvatarTap,
         ),
         const SizedBox(width: 14),
         Expanded(
-          child: AnimatedBuilder(
-            animation: Listenable.merge([
-              PreferencesStore.role,
-              PreferencesStore.currency,
-            ]),
-            builder: (_, __) => Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                _Tag(
-                  PreferencesStore.role.value,
-                  AppColors.terracottaTint,
-                  icon: PreferencesStore.role.value == 'Student'
-                      ? Icons.school_outlined
-                      : Icons.work_outline,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The user's name, on top of the tags.
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.heading(20),
+              ),
+              const SizedBox(height: 8),
+              AnimatedBuilder(
+                animation: Listenable.merge([
+                  PreferencesStore.role,
+                  PreferencesStore.currency,
+                ]),
+                builder: (_, __) => Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _Tag(
+                      PreferencesStore.role.value,
+                      AppColors.terracottaTint,
+                      icon: PreferencesStore.role.value == 'Student'
+                          ? Icons.school_outlined
+                          : Icons.work_outline,
+                    ),
+                    _Tag(PreferencesStore.currency.value, AppColors.sageTint),
+                    // TODO: replace with the AI financial profile result.
+                    const _Tag(
+                      'Balanced Saver',
+                      AppColors.goldTint,
+                      icon: Icons.auto_awesome,
+                    ),
+                  ],
                 ),
-                _Tag(PreferencesStore.currency.value, AppColors.sageTint),
-                // TODO: replace with the AI financial profile result.
-                const _Tag(
-                  'Balanced Saver',
-                  AppColors.goldTint,
-                  icon: Icons.auto_awesome,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],

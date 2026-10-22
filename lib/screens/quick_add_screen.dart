@@ -2,15 +2,28 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/transaction_item.dart';
 import '../services/category_helper.dart';
+import '../services/category_store.dart';
+import '../services/transaction_repository.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
+import '../services/currency_data.dart';
+import 'add_transaction_screen.dart' show showDuplicateDialog;
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
-const _incomeCategories = ['Salary', 'Allowance', 'Gift', 'Other'];
 
 class _Parsed {
   final String merchant;
@@ -46,7 +59,10 @@ _Parsed _parse(String input) {
 /// Quick add: type "village grocer 17.35" and it fills in the rest.
 /// Pops with a `List<TransactionItem>` (one item) when saved.
 class QuickAddScreen extends StatefulWidget {
-  const QuickAddScreen({super.key});
+  /// Transactions already saved. Used to warn about possible duplicates.
+  final List<TransactionItem> existing;
+
+  const QuickAddScreen({super.key, this.existing = const []});
 
   @override
   State<QuickAddScreen> createState() => _QuickAddScreenState();
@@ -81,14 +97,12 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
 
   String? get _category {
     if (_categoryOv != null) return _categoryOv;
-    final cats =
-        _type == TxType.expense ? kExpenseCategories : _incomeCategories;
+    final cats = CategoryStore.instance.names(_type == TxType.expense);
     if (_serverCat != null && cats.contains(_serverCat)) return _serverCat;
     return _merchant.isEmpty ? null : _fallback;
   }
 
-  bool get _canSave =>
-      _merchant.isNotEmpty && _amount != null && _amount! > 0;
+  bool get _canSave => _merchant.isNotEmpty && _amount != null && _amount! > 0;
 
   bool get _isToday {
     final n = DateTime.now();
@@ -99,8 +113,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     final h = _when.hour % 12 == 0 ? 12 : _when.hour % 12;
     final m = _when.minute.toString().padLeft(2, '0');
     final ap = _when.hour >= 12 ? 'PM' : 'AM';
-    final day =
-        _isToday ? 'Today' : '${_when.day} ${_months[_when.month - 1]}';
+    final day = _isToday ? 'Today' : '${_when.day} ${_months[_when.month - 1]}';
     return '$day, $h:$m $ap';
   }
 
@@ -119,13 +132,13 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
 
   Future<void> _askServer(String text) async {
     final r = await suggestFromText(text);
-    if (r == null || !mounted || _ctrl.text != text) return; // ignore stale replies
+    if (r == null || !mounted || _ctrl.text != text)
+      return; // ignore stale replies
     final cat = r['category'] as String?;
     if (cat == null) return;
 
     final newType = r['type'] == 'income' ? TxType.income : TxType.expense;
-    final cats =
-        newType == TxType.expense ? kExpenseCategories : _incomeCategories;
+    final cats = CategoryStore.instance.names(newType == TxType.expense);
     if (!cats.contains(cat)) return;
 
     setState(() {
@@ -143,10 +156,19 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     );
     if (d == null || !mounted) return;
     final t = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(_when));
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_when),
+    );
     if (!mounted) return;
-    setState(() => _when = DateTime(
-        d.year, d.month, d.day, t?.hour ?? _when.hour, t?.minute ?? _when.minute));
+    setState(
+      () => _when = DateTime(
+        d.year,
+        d.month,
+        d.day,
+        t?.hour ?? _when.hour,
+        t?.minute ?? _when.minute,
+      ),
+    );
   }
 
   Future<String?> _pickFromList(String title, List<String> options) {
@@ -154,7 +176,8 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
       context: context,
       backgroundColor: AppColors.paper,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (_) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
@@ -165,17 +188,24 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
               Text(title, style: AppTheme.heading(18)),
               const SizedBox(height: 8),
               Flexible(
-                child: ListView(shrinkWrap: true, children: [
-                  for (final o in options)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Text(kCategoryEmoji[o] ?? '',
-                          style: const TextStyle(fontSize: 20)),
-                      title: Text(o,
-                          style: AppTheme.body(14, weight: FontWeight.w600)),
-                      onTap: () => Navigator.pop(context, o),
-                    ),
-                ]),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final o in options)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Text(
+                          kCategoryEmoji[o] ?? '',
+                          style: const TextStyle(fontSize: 20),
+                        ),
+                        title: Text(
+                          o,
+                          style: AppTheme.body(14, weight: FontWeight.w600),
+                        ),
+                        onTap: () => Navigator.pop(context, o),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -184,8 +214,11 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     );
   }
 
-  Future<String?> _editText(String title, String initial,
-      {bool number = false}) async {
+  Future<String?> _editText(
+    String title,
+    String initial, {
+    bool number = false,
+  }) async {
     final c = TextEditingController(text: initial);
     final r = await showDialog<String>(
       context: context,
@@ -199,14 +232,19 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
           textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(prefixText: number ? 'RM ' : null),
+          decoration: InputDecoration(
+            prefixText: number ? '${Money.symbol} ' : null,
+          ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, c.text.trim()),
-              child: const Text('OK')),
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: const Text('OK'),
+          ),
         ],
       ),
     );
@@ -214,14 +252,17 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     return r;
   }
 
-  void _save() {
-    final category = _category ?? _fallback;
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
-    // Learn only when the user picked the category themselves,
-    // so a default guess never becomes a permanent "memory".
-    if (_categoryOv != null) {
-      rememberCategory(_merchant, category, income: _type == TxType.income);
-    }
+  /// Same day + same type + same amount = possible duplicate.
+  bool _isDuplicate(TransactionItem a, TransactionItem b) =>
+      _sameDay(a.date, b.date) &&
+      a.type == b.type &&
+      (a.amount - b.amount).abs() < 0.005;
+
+  Future<void> _save() async {
+    final category = _category ?? _fallback;
 
     final item = TransactionItem(
       id: '${DateTime.now().microsecondsSinceEpoch}',
@@ -232,13 +273,43 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
       date: _when,
       paymentMethod: _payment,
     );
+
+    // Duplicate check against everything already saved.
+    // Use the list passed in, or read the saved transactions directly so this
+    // works no matter where Quick add was opened from.
+    final saved = widget.existing.isNotEmpty
+        ? widget.existing
+        : TransactionRepository.instance.items;
+    debugPrint('QuickAdd duplicate check: ${saved.length} saved, '
+        'new = ${item.type} ${item.amount} ${item.date}');
+    final clashes = saved.where((e) => _isDuplicate(e, item)).toList();
+    if (clashes.isNotEmpty) {
+      final proceed = await showDuplicateDialog(
+        context,
+        existing: clashes,
+        incoming: [item],
+      );
+      if (!mounted) return;
+      if (proceed != true) {
+        Navigator.pop(context); // discard this entry
+        return;
+      }
+    }
+
+    // Learn only when the user picked the category themselves,
+    // so a default guess never becomes a permanent "memory".
+    // (Done after the duplicate check so a discarded entry teaches nothing.)
+    if (_categoryOv != null) {
+      rememberCategory(_merchant, category, income: _type == TxType.income);
+    }
+
     Navigator.pop(context, [item]);
   }
 
   @override
   Widget build(BuildContext context) {
     final isExpense = _type == TxType.expense;
-    final cats = isExpense ? kExpenseCategories : _incomeCategories;
+    final cats = CategoryStore.instance.names(isExpense);
     final amt = _amount;
 
     return Scaffold(
@@ -263,8 +334,11 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: AppColors.border),
                         ),
-                        child: const Icon(Icons.chevron_left,
-                            size: 20, color: AppColors.text),
+                        child: const Icon(
+                          Icons.chevron_left,
+                          size: 20,
+                          color: AppColors.text,
+                        ),
                       ),
                     ),
                   ),
@@ -277,46 +351,66 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
-                  Row(children: [
-                    Expanded(
-                        child: _typePill('Expense', AppColors.coral, isExpense,
-                            () => _setType(TxType.expense))),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: _typePill('Income', AppColors.sage, !isExpense,
-                            () => _setType(TxType.income))),
-                  ]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _typePill(
+                          'Expense',
+                          AppColors.coral,
+                          isExpense,
+                          () => _setType(TxType.expense),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _typePill(
+                          'Income',
+                          AppColors.sage,
+                          !isExpense,
+                          () => _setType(TxType.income),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                     decoration: BoxDecoration(
                       color: AppColors.paper,
                       borderRadius: BorderRadius.circular(18),
-                      border:
-                          Border.all(color: AppColors.terracotta, width: 1.2),
+                      border: Border.all(
+                        color: AppColors.terracotta,
+                        width: 1.2,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('TYPE HERE',
-                            style: AppTheme.body(10,
-                                weight: FontWeight.w700,
-                                color: AppColors.textFaint)),
+                        Text(
+                          'TYPE HERE',
+                          style: AppTheme.body(
+                            10,
+                            weight: FontWeight.w700,
+                            color: AppColors.textFaint,
+                          ),
+                        ),
                         TextField(
                           controller: _ctrl,
                           autofocus: true,
                           onChanged: _onChanged,
                           textInputAction: TextInputAction.done,
-                          style: AppTheme.heading(15)
-                              .copyWith(fontWeight: FontWeight.w500),
+                          style: AppTheme.heading(
+                            15,
+                          ).copyWith(fontWeight: FontWeight.w500),
                           decoration: InputDecoration(
                             isDense: true,
                             border: InputBorder.none,
                             contentPadding: const EdgeInsets.only(top: 6),
                             hintText: 'e.g. village grocer 17.35',
                             hintStyle: AppTheme.heading(15).copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textFaint),
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textFaint,
+                            ),
                           ),
                         ),
                       ],
@@ -330,51 +424,73 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: AppColors.border),
                     ),
-                    child: Column(children: [
-                      _row('Merchant', _merchant.isEmpty ? '—' : _merchant,
+                    child: Column(
+                      children: [
+                        _row(
+                          'Merchant',
+                          _merchant.isEmpty ? '—' : _merchant,
                           onTap: () async {
-                        final v = await _editText('Merchant', _merchant);
-                        if (v != null && v.isNotEmpty) {
-                          setState(() => _merchantOv = v);
-                        }
-                      }),
-                      const Divider(height: 1, color: AppColors.border),
-                      _row('Amount',
-                          amt == null ? '—' : 'RM ${amt.toStringAsFixed(2)}',
+                            final v = await _editText('Merchant', _merchant);
+                            if (v != null && v.isNotEmpty) {
+                              setState(() => _merchantOv = v);
+                            }
+                          },
+                        ),
+                        const Divider(height: 1, color: AppColors.border),
+                        _row(
+                          'Amount',
+                          amt == null ? '—' : Money.format(amt),
                           onTap: () async {
-                        final v = await _editText(
-                            'Amount', amt?.toStringAsFixed(2) ?? '',
-                            number: true);
-                        final n = double.tryParse(v ?? '');
-                        if (n != null) setState(() => _amountOv = n);
-                      }),
-                      const Divider(height: 1, color: AppColors.border),
-                      _row('Category', _category ?? '—', onTap: () async {
-                        final v = await _pickFromList('Category', cats);
-                        if (v != null) setState(() => _categoryOv = v);
-                      }),
-                    ]),
+                            final v = await _editText(
+                              'Amount',
+                              amt?.toStringAsFixed(2) ?? '',
+                              number: true,
+                            );
+                            final n = double.tryParse(v ?? '');
+                            if (n != null) setState(() => _amountOv = n);
+                          },
+                        ),
+                        const Divider(height: 1, color: AppColors.border),
+                        _row(
+                          'Category',
+                          _category ?? '—',
+                          onTap: () async {
+                            final v = await _pickFromList('Category', cats);
+                            if (v != null) setState(() => _categoryOv = v);
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(child: _chip(_whenLabel, _pickWhen)),
-                    const SizedBox(width: 10),
-                    Expanded(
+                  Row(
+                    children: [
+                      Expanded(child: _chip(_whenLabel, _pickWhen)),
+                      const SizedBox(width: 10),
+                      Expanded(
                         child: _chip(_payment, () async {
-                      final v = await _pickFromList(
-                          'Payment method', kPaymentMethods);
-                      if (v != null) setState(() => _payment = v);
-                    })),
-                  ]),
+                          final v = await _pickFromList(
+                            'Payment method',
+                            kPaymentMethods,
+                          );
+                          if (v != null) setState(() => _payment = v);
+                        }),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 28),
                   Center(
-                    child: Text('Not right?',
-                        style: AppTheme.body(12.5, color: AppColors.textMuted)),
+                    child: Text(
+                      'Not right?',
+                      style: AppTheme.body(12.5, color: AppColors.textMuted),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Center(
-                    child: Text('Tap to adjust before saving.',
-                        style: AppTheme.body(12.5, color: AppColors.textFaint)),
+                    child: Text(
+                      'Tap to adjust before saving.',
+                      style: AppTheme.body(12.5, color: AppColors.textFaint),
+                    ),
                   ),
                 ],
               ),
@@ -394,12 +510,16 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
   }
 
   void _setType(TxType t) => setState(() {
-        _type = t;
-        _categoryOv = null;
-      });
+    _type = t;
+    _categoryOv = null;
+  });
 
   Widget _typePill(
-      String label, Color color, bool selected, VoidCallback onTap) {
+    String label,
+    Color color,
+    bool selected,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -409,9 +529,14 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
           color: selected ? color : color.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(21),
         ),
-        child: Text(label,
-            style: AppTheme.body(13,
-                weight: FontWeight.w700, color: Colors.white)),
+        child: Text(
+          label,
+          style: AppTheme.body(
+            13,
+            weight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
       ),
     );
   }
@@ -421,11 +546,13 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(children: [
-          Text(label, style: AppTheme.body(13, color: AppColors.textMuted)),
-          const Spacer(),
-          Text(value, style: AppTheme.body(13, weight: FontWeight.w800)),
-        ]),
+        child: Row(
+          children: [
+            Text(label, style: AppTheme.body(13, color: AppColors.textMuted)),
+            const Spacer(),
+            Text(value, style: AppTheme.body(13, weight: FontWeight.w800)),
+          ],
+        ),
       ),
     );
   }
@@ -442,10 +569,12 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.border),
         ),
-        child: Text(text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.body(12, color: AppColors.textMuted)),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTheme.body(12, color: AppColors.textMuted),
+        ),
       ),
     );
   }

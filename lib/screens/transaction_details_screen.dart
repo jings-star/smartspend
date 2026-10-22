@@ -2,10 +2,22 @@ import 'package:flutter/material.dart';
 import '../models/transaction_item.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../services/currency_data.dart';
+import '../widgets/primary_button.dart';
 
 const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// What the user chose on the details screen.
@@ -22,14 +34,16 @@ class TransactionDetailsScreen extends StatelessWidget {
   bool get _isExpense => item.type == TxType.expense;
 
   String get _amountLabel =>
-      '${_isExpense ? '-' : '+'} RM ${item.amount.toStringAsFixed(2)}';
+      '${_isExpense ? '-' : '+'} ${Money.format(item.amount)}';
 
   String get _dateLabel {
     final d = item.date;
     final now = DateTime.now();
     final isToday =
         d.year == now.year && d.month == now.month && d.day == now.day;
-    final base = isToday ? 'Today' : '${d.day} ${_months[d.month - 1]} ${d.year}';
+    final base = isToday
+        ? 'Today'
+        : '${d.day} ${_months[d.month - 1]} ${d.year}';
     final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
     final m = d.minute.toString().padLeft(2, '0');
     final ap = d.hour >= 12 ? 'PM' : 'AM';
@@ -39,29 +53,97 @@ class TransactionDetailsScreen extends StatelessWidget {
   Future<void> _confirmDelete(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Delete transaction?',
-            style: AppTheme.heading(17, color: AppColors.text)),
-        content: const Text('This action cannot be undone.',
-            style: TextStyle(color: AppColors.textMuted)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel',
-                style: TextStyle(color: AppColors.textMuted)),
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.paper,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Warning icon
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.coralTint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 24,
+                  color: AppColors.terracottaDark,
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // Dialog title
+              Text(
+                'Delete Transaction?',
+                style: AppTheme.heading(20),
+                textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 8),
+
+              // Dialog description
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'Are you sure you want to delete this transaction? '
+                  'This action cannot be undone.',
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body(12, color: AppColors.textMuted),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // Cancel button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.paper,
+                    side: const BorderSide(color: AppColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                  ),
+                  child: Text(
+                    'Cancel',
+                    style: AppTheme.body(
+                      13,
+                      weight: FontWeight.w700,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // Delete button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: PrimaryButton(
+                  label: 'Delete Transaction',
+                  color: AppColors.coral,
+                  onPressed: () => Navigator.pop(ctx, true),
+                ),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete',
-                style: TextStyle(
-                    color: AppColors.terracottaDark,
-                    fontWeight: FontWeight.w800)),
-          ),
-        ],
+        ),
       ),
     );
+
+    // Return the delete action to the previous screen
     if (ok == true && context.mounted) {
       Navigator.pop(context, TransactionDetailAction.delete);
     }
@@ -69,10 +151,8 @@ class TransactionDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasReceipt =
-        item.receiptPath != null && item.receiptPath!.isNotEmpty;
-    final receiptName =
-        hasReceipt ? item.receiptPath!.split('/').last : '';
+    final hasReceipt = item.receiptPath != null && item.receiptPath!.isNotEmpty;
+    final receiptName = hasReceipt ? item.receiptPath!.split('/').last : '';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -96,13 +176,18 @@ class TransactionDetailsScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: AppColors.border),
                         ),
-                        child: const Icon(Icons.chevron_left,
-                            size: 20, color: AppColors.text),
+                        child: const Icon(
+                          Icons.chevron_left,
+                          size: 20,
+                          color: AppColors.text,
+                        ),
                       ),
                     ),
                   ),
-                  Text('Transaction Details',
-                      style: AppTheme.heading(17, color: AppColors.text)),
+                  Text(
+                    'Transaction Details',
+                    style: AppTheme.heading(17, color: AppColors.text),
+                  ),
                 ],
               ),
             ),
@@ -119,25 +204,35 @@ class TransactionDetailsScreen extends StatelessWidget {
                         color: AppColors.terracotta.withOpacity(0.18),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Text(item.emoji,
-                          style: const TextStyle(fontSize: 24)),
+                      child: Text(
+                        item.emoji,
+                        style: const TextStyle(fontSize: 24),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Center(
-                    child: Text(_amountLabel,
-                        style: AppTheme.heading(26, color: AppColors.text)),
+                    child: Text(
+                      _amountLabel,
+                      style: AppTheme.heading(26, color: AppColors.text),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   _card(
-                    child: Column(children: [
-                      _row('Date', _chip(_dateLabel, icon: '📅')),
-                      const Divider(height: 1, color: AppColors.border),
-                      _row('Category',
-                          _chip(item.category, icon: item.emoji)),
-                      _row('Payment method',
-                          _chip(item.paymentMethod, icon: '👛')),
-                    ]),
+                    child: Column(
+                      children: [
+                        _row('Date', _chip(_dateLabel, icon: '📅')),
+                        const Divider(height: 1, color: AppColors.border),
+                        _row(
+                          'Category',
+                          _chip(item.category, icon: item.emoji),
+                        ),
+                        _row(
+                          'Payment method',
+                          _chip(item.paymentMethod, icon: '👛'),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _card(
@@ -145,64 +240,91 @@ class TransactionDetailsScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('NOTE',
-                            style: TextStyle(
-                                fontSize: 10,
-                                letterSpacing: 0.6,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textFaint)),
+                        const Text(
+                          'NOTE',
+                          style: TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 0.6,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textFaint,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text(item.title,
-                            style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.text)),
+                        Text(
+                          item.title,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.text,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   if (hasReceipt) ...[
                     const SizedBox(height: 18),
-                    const Text('Receipt',
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.text)),
+                    const Text(
+                      'Receipt',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     GestureDetector(
-                      onTap: () {/* TODO: open receipt viewer */},
+                      onTap: () {
+                        /* TODO: open receipt viewer */
+                      },
                       child: _card(
                         padding: const EdgeInsets.all(12),
-                        child: Row(children: [
-                          Container(
-                            width: 56,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              color: AppColors.border.withOpacity(0.6),
-                              borderRadius: BorderRadius.circular(8),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 68,
+                              decoration: BoxDecoration(
+                                color: AppColors.border.withOpacity(0.6),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(
+                                Icons.receipt_long_outlined,
+                                color: AppColors.textMuted,
+                              ),
                             ),
-                            child: const Icon(Icons.receipt_long_outlined,
-                                color: AppColors.textMuted),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(receiptName,
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                receiptName,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 13, color: AppColors.text)),
-                          ),
-                          const Icon(Icons.chevron_right,
-                              size: 18, color: AppColors.textMuted),
-                        ]),
+                                  fontSize: 13,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                   const SizedBox(height: 28),
-                  _button('Edit transaction', AppColors.sage,
-                      () => Navigator.pop(
-                          context, TransactionDetailAction.edit)),
+                  _button(
+                    'Edit transaction',
+                    AppColors.sage,
+                    () => Navigator.pop(context, TransactionDetailAction.edit),
+                  ),
                   const SizedBox(height: 14),
-                  _button('Delete', AppColors.terracotta,
-                      () => _confirmDelete(context)),
+                  _button(
+                    'Delete',
+                    AppColors.terracotta,
+                    () => _confirmDelete(context),
+                  ),
                 ],
               ),
             ),
@@ -231,15 +353,20 @@ class TransactionDetailsScreen extends StatelessWidget {
   Widget _row(String label, Widget value) {
     return SizedBox(
       height: 54,
-      child: Row(children: [
-        Text(label,
+      child: Row(
+        children: [
+          Text(
+            label,
             style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.text)),
-        const Spacer(),
-        value,
-      ]),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.text,
+            ),
+          ),
+          const Spacer(),
+          value,
+        ],
+      ),
     );
   }
 
@@ -250,15 +377,21 @@ class TransactionDetailsScreen extends StatelessWidget {
         color: AppColors.terracotta.withOpacity(0.15),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(icon, style: const TextStyle(fontSize: 11)),
-        const SizedBox(width: 5),
-        Text(text,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(icon, style: const TextStyle(fontSize: 11)),
+          const SizedBox(width: 5),
+          Text(
+            text,
             style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.terracottaDark)),
-      ]),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.terracottaDark,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -272,11 +405,14 @@ class TransactionDetailsScreen extends StatelessWidget {
           foregroundColor: Colors.white,
           elevation: 6,
           shadowColor: color.withOpacity(0.4),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(25),
+          ),
         ),
-        child: Text(label,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+        ),
       ),
     );
   }

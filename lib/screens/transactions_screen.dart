@@ -14,6 +14,7 @@ import 'transaction_group_card.dart';
 import 'quick_add_screen.dart';
 import 'notifications_screen.dart';
 import 'app_shell.dart';
+import '../services/preferences_store.dart';
 
 const _monthNames = [
   'January',
@@ -182,9 +183,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Redraw whenever the data changes (added, edited, deleted, user switched).
+    // Redraw whenever the data OR the selected currency changes.
     return ListenableBuilder(
-      listenable: _repo,
+      listenable: Listenable.merge([_repo, PreferencesStore.currency]),
       builder: (context, _) => _buildPage(context),
     );
   }

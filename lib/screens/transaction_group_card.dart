@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/transaction_item.dart';
+import '../services/currency_data.dart';
 import '../theme/app_colors.dart';
 
 const _months = [
@@ -8,7 +9,8 @@ const _months = [
 ];
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-String _rm(double v) => 'RM ${v.toStringAsFixed(2)}';
+/// Formats an amount with the currency selected in Preferences.
+String _rm(double v) => Money.format(v);
 
 /// One week block: header (week range + expense total) and day sections.
 class TransactionWeekCard extends StatelessWidget {

@@ -59,9 +59,15 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _googleSignIn() async {
-    await _auth.signInWithGoogle();
-    if (!mounted) return;
-    _showMessage('Google sign-in is not connected yet');
+    try {
+      final signedIn = await _auth.signInWithGoogle();
+      if (!signedIn || !mounted) return; // user closed the window
+      // Close Login/Register. AuthGate then shows the app.
+      Navigator.popUntil(context, (route) => route.isFirst);
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(e.toString());
+    }
   }
 
   @override

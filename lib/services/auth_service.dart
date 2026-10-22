@@ -58,15 +58,43 @@ class AuthService {
     }
   }
 
-  Future<void> signInWithGoogle() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    // TODO: needs the google_sign_in package (we can add it later).
+  /// Logs in with a Google account (no extra package needed).
+  /// Returns true when signed in, false if the user closed the window.
+  Future<bool> signInWithGoogle() async {
+    try {
+      final provider = GoogleAuthProvider();
+
+      // Chrome opens a popup. A phone opens the browser and comes back.
+      final credential = kIsWeb
+          ? await _auth.signInWithPopup(provider)
+          : await _auth.signInWithProvider(provider);
+
+      // Make sure this user has a profile document (first time only).
+      final user = credential.user;
+      if (user != null) await _saveProfile(user);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      // The user just closed the window: not an error.
+      const cancelled = {
+        'popup-closed-by-user',
+        'cancelled-popup-request',
+        'canceled',
+        'web-context-canceled',
+        'web-context-cancelled',
+      };
+      if (cancelled.contains(e.code)) return false;
+      throw AuthException(_friendlyMessage(e));
+    }
   }
 
+  /// Sends a password reset link to [email].
+  /// If the email is not registered we still act as if it worked, so nobody
+  /// can use this screen to find out which emails have accounts.
   Future<void> sendPasswordReset({required String email}) async {
     try {
       await _auth.sendPasswordResetEmail(email: email);
     } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found') return;
       throw AuthException(_friendlyMessage(e));
     }
   }
@@ -113,6 +141,14 @@ class AuthService {
         return 'Too many tries. Please wait a moment and try again.';
       case 'network-request-failed':
         return 'No internet connection.';
+      case 'popup-blocked':
+        return 'The sign-in window was blocked. Please allow pop-ups and try again.';
+      case 'account-exists-with-different-credential':
+        return 'This email already has an account. Log in with your email and password.';
+      case 'operation-not-allowed':
+        return 'Google sign-in is not turned on yet.';
+      case 'unauthorized-domain':
+        return 'This website address is not allowed for sign-in yet.';
       default:
         return 'Something went wrong. Please try again.';
     }

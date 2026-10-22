@@ -44,6 +44,8 @@ dependencies:
   cloud_firestore: ^6.10.0
   shared_preferences: ^2.5.3
   http: ^1.2.0
+  image_picker: ^1.2.4
+  intl: ^0.20.3
 
 dev_dependencies:
   flutter_test:

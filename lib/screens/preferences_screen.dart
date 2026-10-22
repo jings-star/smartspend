@@ -16,7 +16,7 @@ class PreferencesScreen extends StatelessWidget {
     'Pay Yourself First',
     'Envelope Method',
   ];
-  static const _languages = ['English', 'Bahasa Melayu', '中文'];
+  // static const _languages = ['English', 'Bahasa Melayu', '中文'];
   static const _themes = ['Light', 'Dark', 'System'];
 
   Future<void> _pickCurrency(BuildContext context) async {
@@ -98,13 +98,13 @@ class PreferencesScreen extends StatelessWidget {
               notifier: PreferencesStore.budgetStyle,
             ),
             const SizedBox(height: 14),
-            _ChoiceCard(
-              title: 'Language',
-              icon: Icons.language,
-              tint: AppColors.coralTint,
-              options: _languages,
-              notifier: PreferencesStore.language,
-            ),
+            // _ChoiceCard(
+            //   title: 'Language',
+            //   icon: Icons.language,
+            //   tint: AppColors.coralTint,
+            //   options: _languages,
+            //   notifier: PreferencesStore.language,
+            // ),
             const SizedBox(height: 14),
             _ChoiceCard(
               title: 'Theme',
