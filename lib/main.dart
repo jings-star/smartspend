@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'services/app_entry_preferences.dart';
 import 'services/guest_migration.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'widgets/onboarding_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,7 +41,6 @@ class SmartSpendApp extends StatelessWidget {
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
-
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
@@ -64,8 +63,9 @@ class AuthGate extends StatelessWidget {
         }
 
         // No signed-in account: restore the saved entry choice.
+        // Guests also get onboarding the first time.
         if (AppEntryPreferences.isGuest) {
-          return const AppShell();
+          return const OnboardingGate(child: AppShell());
         }
 
         // A first-time user sees the landing page.
@@ -101,6 +101,7 @@ class _LoggedInEntryState extends State<LoggedInEntry> {
 
   @override
   Widget build(BuildContext context) {
-    return const AppShell();
+    // Logged-in users get onboarding the first time too.
+    return const OnboardingGate(child: AppShell());
   }
 }

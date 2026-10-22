@@ -1,10 +1,8 @@
-
 import 'package:flutter/material.dart';
 
 import '../services/app_entry_preferences.dart';
 import '../theme/app_colors.dart';
-import 'app_shell.dart';
-import 'login_screen.dart';
+import '../main.dart' show AuthGate;
 
 class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
@@ -27,18 +25,14 @@ class _LandingScreenState extends State<LandingScreen> {
       if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => const AppShell(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const AuthGate()),
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to save your choice: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to save your choice: $e')));
 
       setState(() => _loading = false);
     }
@@ -55,18 +49,14 @@ class _LandingScreenState extends State<LandingScreen> {
       if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => const LoginScreen(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const AuthGate()),
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to save your choice: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to save your choice: $e')));
 
       setState(() => _loading = false);
     }
@@ -121,8 +111,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     width: double.infinity,
                     height: 54,
                     child: ElevatedButton(
-                      onPressed:
-                          _loading ? null : _continueWithAccount,
+                      onPressed: _loading ? null : _continueWithAccount,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.terracotta,
                         foregroundColor: Colors.white,
@@ -146,13 +135,10 @@ class _LandingScreenState extends State<LandingScreen> {
                     width: double.infinity,
                     height: 54,
                     child: OutlinedButton(
-                      onPressed:
-                          _loading ? null : _continueAsGuest,
+                      onPressed: _loading ? null : _continueAsGuest,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.terracotta,
-                        side: const BorderSide(
-                          color: AppColors.terracotta,
-                        ),
+                        side: const BorderSide(color: AppColors.terracotta),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -179,10 +165,7 @@ class _LandingScreenState extends State<LandingScreen> {
                   const Text(
                     'Track your spending your way.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF8B7D76),
-                    ),
+                    style: TextStyle(fontSize: 13, color: Color(0xFF8B7D76)),
                   ),
                 ],
               ),

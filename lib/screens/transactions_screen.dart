@@ -13,7 +13,7 @@ import 'summary_card.dart';
 import 'transaction_group_card.dart';
 import 'quick_add_screen.dart';
 import 'notifications_screen.dart';
-import 'app_shell.dart';
+// import 'app_shell.dart';
 import '../services/preferences_store.dart';
 
 const _monthNames = [
