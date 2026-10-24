@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/payment_method.dart';
 import 'app_colors.dart';
+import 'app_theme.dart';
 
 /// Name, icon and colors for each payment type.
 extension PaymentTypeStyle on PaymentType {
@@ -21,15 +22,15 @@ extension PaymentTypeStyle on PaymentType {
 
   Color get tint => switch (this) {
         PaymentType.ewallet => const Color(0xFFE6E1F2),
-        PaymentType.card => AppColors.goldTint,
-        PaymentType.bank => AppColors.coralTint,
-        PaymentType.cash => AppColors.sageTint,
+        PaymentType.card => AppTheme.resolveColor(AppColors.goldTint),
+        PaymentType.bank => AppTheme.resolveColor(AppColors.coralTint),
+        PaymentType.cash => AppTheme.resolveColor(AppColors.sageTint),
       };
 
   Color get iconColor => switch (this) {
         PaymentType.ewallet => const Color(0xFF6B5FA8),
-        PaymentType.card => AppColors.gold,
-        PaymentType.bank => AppColors.coral,
-        PaymentType.cash => AppColors.sage,
+        PaymentType.card => AppTheme.resolveColor(AppColors.gold),
+        PaymentType.bank => AppTheme.resolveColor(AppColors.coral),
+        PaymentType.cash => AppTheme.resolveColor(AppColors.sage),
       };
 }

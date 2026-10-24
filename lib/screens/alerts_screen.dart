@@ -29,7 +29,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
   void _askAi() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => SafeArea(
@@ -44,7 +44,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppTheme.resolveColor(AppColors.border),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -59,7 +59,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 'Most of it comes from frequent food delivery orders. '
                 'Cutting delivery to about 2 times a week could keep you '
                 'within budget for the rest of the month.',
-                style: AppTheme.body(13, color: AppColors.textMuted),
+                style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
               ),
             ],
           ),
@@ -71,7 +71,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: _store,
@@ -91,7 +91,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                           const SizedBox(height: 4),
                           Text('Get notified before you overspend.',
                               style: AppTheme.body(12,
-                                  color: AppColors.textMuted)),
+                                  color: AppTheme.resolveColor(AppColors.textMuted))),
                         ],
                       ),
                     ),
@@ -111,7 +111,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 ]),
                 const SizedBox(height: 10),
                 Text.rich(TextSpan(
-                  style: AppTheme.body(11, color: AppColors.textMuted),
+                  style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
                   children: [
                     const TextSpan(
                         text: "You'll be alerted when a category reaches "),
@@ -119,7 +119,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                         text: '$_threshold%',
                         style: AppTheme.body(11,
                             weight: FontWeight.w800,
-                            color: AppColors.terracottaDark)),
+                            color: AppTheme.resolveColor(AppColors.terracottaDark))),
                     const TextSpan(text: ' of its budget.'),
                   ],
                 )),
@@ -131,7 +131,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                   ),
                   child: recent.isEmpty
                       ? const NotificationEmptyState(compact: true)
@@ -151,7 +151,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     child: Text('See all notifications →',
                         style: AppTheme.body(12,
                             weight: FontWeight.w800,
-                            color: AppColors.terracottaDark)),
+                            color: AppTheme.resolveColor(AppColors.terracottaDark))),
                   ),
                 ),
               ],
@@ -177,10 +177,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
               ),
-              child: const Icon(Icons.notifications,
-                  size: 20, color: AppColors.text),
+              child: Icon(Icons.notifications,
+                  size: 20, color: AppTheme.resolveColor(AppColors.text)),
             ),
             if (unread > 0)
               Positioned(
@@ -194,7 +194,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFB4533F),
                     borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: AppColors.background, width: 1.5),
+                    border: Border.all(color: AppTheme.resolveColor(AppColors.background), width: 1.5),
                   ),
                   child: Text('$unread',
                       style: const TextStyle(
@@ -221,11 +221,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.star, size: 13, color: AppColors.gold),
+            Icon(Icons.star, size: 13, color: AppTheme.resolveColor(AppColors.gold)),
             const SizedBox(width: 6),
             Text('SMART RECOMMENDATION',
                 style: AppTheme.body(10,
-                    weight: FontWeight.w800, color: AppColors.gold)),
+                    weight: FontWeight.w800, color: AppTheme.resolveColor(AppColors.gold))),
           ]),
           const SizedBox(height: 10),
           Text('🍜  Cut back on Food & Dining',
@@ -234,7 +234,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
           Text(
             "You've spent more on Food this month than usual. Ask the "
             'assistant why, and what could help.',
-            style: AppTheme.body(12, color: AppColors.textMuted),
+            style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
           ),
           const SizedBox(height: 12),
           ElevatedButton(
@@ -258,7 +258,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   Widget _sectionLabel(String s) => Text(s,
       style: AppTheme.body(11,
-          weight: FontWeight.w800, color: AppColors.textMuted));
+          weight: FontWeight.w800, color: AppTheme.resolveColor(AppColors.textMuted)));
 
   Widget _thresholdChip(int v) {
     final selected = _threshold == v;
@@ -268,15 +268,15 @@ class _AlertsScreenState extends State<AlertsScreen> {
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppColors.terracotta : Colors.white,
+          color: selected ? AppTheme.resolveColor(AppColors.terracotta) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: selected ? AppColors.terracotta : AppColors.border),
+              color: selected ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text('$v%',
             style: AppTheme.body(13,
                 weight: FontWeight.w800,
-                color: selected ? Colors.white : AppColors.text)),
+                color: selected ? Colors.white : AppTheme.resolveColor(AppColors.text))),
       ),
     );
   }

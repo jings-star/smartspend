@@ -8,6 +8,7 @@ import 'screens/landing_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/app_entry_preferences.dart';
 import 'services/guest_migration.dart';
+import 'services/preferences_store.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'widgets/onboarding_gate.dart';
@@ -15,11 +16,10 @@ import 'widgets/onboarding_gate.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   await AppEntryPreferences.initialize();
+  await PreferencesStore.initialize();
 
   runApp(const SmartSpendApp());
 }
@@ -29,13 +29,41 @@ class SmartSpendApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'SmartSpend',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: const AuthGate(),
+    return ValueListenableBuilder<String>(
+      valueListenable: PreferencesStore.theme,
+      builder: (context, selectedTheme, _) {
+        final wasDark = AppTheme.isDark;
+        AppTheme.isDark =
+            selectedTheme == 'Dark' ||
+            (selectedTheme == 'System' &&
+                WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+                    Brightness.dark);
+        // Colors are read from AppTheme.isDark when each widget builds, so
+        // rebuild every screen once when the theme flips. This keeps the
+        // current page and navigation as they are.
+        if (wasDark != AppTheme.isDark) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _rebuildAll());
+        }
+        return MaterialApp(
+          title: 'SmartSpend',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: PreferencesStore.toThemeMode(selectedTheme),
+          home: const AuthGate(),
+        );
+      },
     );
   }
+}
+
+void _rebuildAll() {
+  void visit(Element element) {
+    element.markNeedsBuild();
+    element.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
 }
 
 class AuthGate extends StatelessWidget {
@@ -48,11 +76,9 @@ class AuthGate extends StatelessWidget {
       builder: (context, snapshot) {
         // Wait until Firebase has restored the login session.
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
+          return Scaffold(
             body: Center(
-              child: CircularProgressIndicator(
-                color: AppColors.terracotta,
-              ),
+              child: CircularProgressIndicator(color: AppTheme.resolveColor(AppColors.terracotta)),
             ),
           );
         }
@@ -94,6 +120,7 @@ class _LoggedInEntryState extends State<LoggedInEntry> {
 
     // A signed-in user should no longer be treated as a guest.
     AppEntryPreferences.chooseAccount();
+    PreferencesStore.load();
 
     // Transfer guest data after login, if applicable.
     migrateGuestData();

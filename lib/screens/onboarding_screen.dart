@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/onboarding_profile.dart';
-import '../services/category_repository.dart';
+import '../services/category_store.dart';
 import '../services/onboarding_defaults.dart';
 import '../services/onboarding_repository.dart';
 import '../services/preferences_store.dart';
+import '../services/user_type_profile.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
@@ -15,7 +16,11 @@ import '../widgets/slim_progress_bar.dart';
 /// First-time screens: 3 intro pages, then 7 short questions.
 /// The answers are saved as the user's defaults.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+  /// Called when the user finishes or skips. If it is null the screen
+  /// closes itself with Navigator.pop (when it was pushed as a route).
+  final VoidCallback? onFinished;
+
+  const OnboardingScreen({super.key, this.onFinished});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -42,12 +47,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _currency = 'MYR';
   String _theme = 'Light';
   String _budgetStyle = '';
+  bool _styleChosen = false; // true once the user taps a style themselves
 
   @override
   void initState() {
     super.initState();
     final current = PreferencesStore.role.value;
     _role = OnboardingDefaults.roles.contains(current) ? current : 'Student';
+    // Start with the style that suits the user type. They can change it.
+    _budgetStyle = UserTypeProfile.of(_role).suggestedBudgetStyle;
   }
 
   @override
@@ -141,21 +149,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         // The selected role becomes the default shown on the profile.
         PreferencesStore.role.value = profile.role;
 
-        // Apply the chosen currency and theme, then save them to the account.
+        // Apply the chosen currency, theme and budgeting style, then save them
+        // (this is what the Preferences page shows).
         PreferencesStore.currency.value = profile.currency;
         PreferencesStore.theme.value = profile.theme;
+        if (profile.budgetingStyle.isNotEmpty) {
+          PreferencesStore.budgetStyle.value = profile.budgetingStyle;
+        }
         unawaited(PreferencesStore.save());
 
         // Add the categories that match this user (in the background).
-        unawaited(
-          CategoryRepository.instance
-              .addMissing(OnboardingDefaults.categoriesFor(profile))
-              .catchError((Object e) => debugPrint('Could not add categories: $e')),
-        );
+        unawaited(() async {
+          try {
+            // Preset categories for this type (Student / Working Adult) plus
+            // the extras from the answers (income types, tuition, rent...).
+            await CategoryStore.instance.applyRole(
+              profile.role,
+              extras: OnboardingDefaults.categoriesFor(profile),
+            );
+          } catch (e) {
+            debugPrint('Could not add categories: $e');
+          }
+        }());
       }
 
       if (!mounted) return;
-      Navigator.pop(context);
+      _close();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -166,11 +185,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  /// Leaves the onboarding (inline inside OnboardingGate, or as a route).
+  void _close() {
+    final done = widget.onFinished;
+    if (done != null) {
+      done();
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
   // ---------- pages ----------
 
   void _setRole(String role) {
     setState(() {
       _role = role;
+      if (!_styleChosen) {
+        _budgetStyle = UserTypeProfile.of(role).suggestedBudgetStyle;
+      }
       // Keep only the income choices that exist for this role.
       final valid = OnboardingDefaults.incomeOptionsFor(role);
       _incomeTypes.removeWhere((type) => !valid.contains(type));
@@ -285,7 +317,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
             style: AppTheme.body(15),
-            cursorColor: AppColors.terracotta,
+            cursorColor: AppTheme.resolveColor(AppColors.terracotta),
             decoration: _fieldDecoration(
               'Amount in ${OnboardingDefaults.symbolFor(_currency)}, e.g. 800',
             ),
@@ -298,15 +330,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: AppColors.paper,
+              color: AppTheme.resolveColor(AppColors.paper),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
             ),
             child: DropdownButton<int>(
               value: _incomeDay,
               isExpanded: true,
               underline: const SizedBox.shrink(),
-              dropdownColor: AppColors.paper,
+              dropdownColor: AppTheme.resolveColor(AppColors.paper),
               style: AppTheme.body(14),
               items: [
                 for (var day = 1; day <= 31; day++)
@@ -334,12 +366,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         onChanged: (v) => setState(() => _leftoverHabit = v),
       ),
 
-      // ----- current budgeting style -----
+      // ----- budgeting style (same list as Preferences) -----
       _singleChoicePage(
-        title: 'How do you manage your budget now?',
-        options: OnboardingDefaults.budgetingStyles,
+        title: 'Which budgeting style do you want to use?',
+        subtitle: 'We picked one for you. You can change it later in Preferences.',
+        options: PreferencesStore.budgetStyles,
         value: _budgetStyle,
-        onChanged: (v) => setState(() => _budgetStyle = v),
+        onChanged: (v) => setState(() {
+          _budgetStyle = v;
+          _styleChosen = true;
+        }),
       ),
 
       // ----- 6. biggest challenge -----
@@ -372,13 +408,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _singleChoicePage({
     required String title,
+    String subtitle = 'Choose one.',
     required List<String> options,
     required String value,
     required ValueChanged<String> onChanged,
   }) {
     return _QuestionPage(
       title: title,
-      subtitle: 'Choose one.',
+      subtitle: subtitle,
       children: [
         for (final option in options)
           _ChoiceCard(
@@ -398,13 +435,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return InputDecoration(
       hintText: hint,
-      hintStyle: AppTheme.body(14, color: AppColors.textFaint),
+      hintStyle: AppTheme.body(14, color: AppTheme.resolveColor(AppColors.textFaint)),
       filled: true,
-      fillColor: AppColors.paper,
+      fillColor: AppTheme.resolveColor(AppColors.paper),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      border: border(AppColors.border),
-      enabledBorder: border(AppColors.border),
-      focusedBorder: border(AppColors.terracotta),
+      border: border(AppTheme.resolveColor(AppColors.border)),
+      enabledBorder: border(AppTheme.resolveColor(AppColors.border)),
+      focusedBorder: border(AppTheme.resolveColor(AppColors.terracotta)),
     );
   }
 
@@ -418,7 +455,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppTheme.resolveColor(AppColors.background),
         body: SafeArea(
           child: Column(
             children: [
@@ -445,7 +482,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         style: AppTheme.body(
                           13,
                           weight: FontWeight.w700,
-                          color: AppColors.textMuted,
+                          color: AppTheme.resolveColor(AppColors.textMuted),
                         ),
                       ),
                     ),
@@ -501,11 +538,11 @@ class _IntroPage extends StatelessWidget {
           Container(
             width: 112,
             height: 112,
-            decoration: const BoxDecoration(
-              color: AppColors.terracottaTint,
+            decoration: BoxDecoration(
+              color: AppTheme.resolveColor(AppColors.terracottaTint),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 48, color: AppColors.terracottaDark),
+            child: Icon(icon, size: 48, color: AppTheme.resolveColor(AppColors.terracottaDark)),
           ),
           const SizedBox(height: 32),
           Text(
@@ -517,7 +554,7 @@ class _IntroPage extends StatelessWidget {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: AppTheme.body(14, color: AppColors.textMuted)
+            style: AppTheme.body(14, color: AppTheme.resolveColor(AppColors.textMuted))
                 .copyWith(height: 1.5),
           ),
         ],
@@ -548,7 +585,7 @@ class _QuestionPage extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             subtitle,
-            style: AppTheme.body(13, color: AppColors.textMuted),
+            style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
           ),
           const SizedBox(height: 22),
           for (final child in children) ...[
@@ -586,16 +623,16 @@ class _ChoiceCard extends StatelessWidget {
         height: 58,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: BoxDecoration(
-          color: selected ? AppColors.sageTint : AppColors.paper,
+          color: selected ? AppTheme.resolveColor(AppColors.sageTint) : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? AppColors.sage : AppColors.border,
+            color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.border),
           ),
         ),
         child: Row(
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 20, color: AppColors.terracottaDark),
+              Icon(icon, size: 20, color: AppTheme.resolveColor(AppColors.terracottaDark)),
               const SizedBox(width: 14),
             ],
             Expanded(
@@ -611,9 +648,9 @@ class _ChoiceCard extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: multi ? BoxShape.rectangle : BoxShape.circle,
                 borderRadius: multi ? BorderRadius.circular(6) : null,
-                color: multi && selected ? AppColors.sage : null,
+                color: multi && selected ? AppTheme.resolveColor(AppColors.sage) : null,
                 border: Border.all(
-                  color: selected ? AppColors.sage : AppColors.textFaint,
+                  color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.textFaint),
                   width: 1.5,
                 ),
               ),
@@ -623,8 +660,8 @@ class _ChoiceCard extends StatelessWidget {
                       : Container(
                           width: 10,
                           height: 10,
-                          decoration: const BoxDecoration(
-                            color: AppColors.sage,
+                          decoration: BoxDecoration(
+                            color: AppTheme.resolveColor(AppColors.sage),
                             shape: BoxShape.circle,
                           ),
                         ))

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_colors.dart';
 import 'transactions_screen.dart';
 import 'profile_screen.dart';
@@ -29,18 +30,15 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _index,
-        children: _pages,
-      ),
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
+      body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         onTap: (i) => setState(() => _index = i),
         type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.background,
-        selectedItemColor: AppColors.terracotta,
-        unselectedItemColor: AppColors.textFaint,
+        backgroundColor: AppTheme.resolveColor(AppColors.background),
+        selectedItemColor: AppTheme.resolveColor(AppColors.terracotta),
+        unselectedItemColor: AppTheme.resolveColor(AppColors.textFaint),
         selectedFontSize: 11,
         unselectedFontSize: 11,
         elevation: 0,
@@ -58,10 +56,7 @@ class _AppShellState extends State<AppShell> {
             label: 'Dashboard',
           ),
           BottomNavigationBarItem(
-            icon: Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 22,
-            ),
+            icon: Icon(Icons.account_balance_wallet_outlined, size: 22),
             label: 'Budget',
           ),
           BottomNavigationBarItem(

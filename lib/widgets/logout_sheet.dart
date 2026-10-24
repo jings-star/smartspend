@@ -15,7 +15,7 @@ import 'primary_button.dart';
 Future<bool> showLogoutSheet(BuildContext context) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -35,10 +35,10 @@ class _LogoutSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const IconBadge(
+            IconBadge(
               icon: Icons.logout,
-              background: AppColors.coralTint,
-              iconColor: AppColors.coral,
+              background: AppTheme.resolveColor(AppColors.coralTint),
+              iconColor: AppTheme.resolveColor(AppColors.coral),
             ),
             const SizedBox(height: 14),
             Text(
@@ -50,19 +50,19 @@ class _LogoutSheet extends StatelessWidget {
             Text(
               'Your data stays backed up.\nYou can log back in anytime.',
               textAlign: TextAlign.center,
-              style: AppTheme.body(12.5, color: AppColors.textMuted),
+              style: AppTheme.body(12.5, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
             const SizedBox(height: 24),
             PrimaryButton(
               label: 'Log out',
-              color: AppColors.coral,
+              color: AppTheme.resolveColor(AppColors.coral),
               onPressed: () => Navigator.pop(context, true),
             ),
             const SizedBox(height: 10),
             OutlineActionButton(
               label: 'Cancel',
-              borderColor: AppColors.border,
-              textColor: AppColors.text,
+              borderColor: AppTheme.resolveColor(AppColors.border),
+              textColor: AppTheme.resolveColor(AppColors.text),
               onPressed: () => Navigator.pop(context, false),
             ),
           ],

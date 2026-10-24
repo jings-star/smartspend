@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// Small rounded "<" button at the top left.
 class RoundBackButton extends StatelessWidget {
@@ -14,11 +15,11 @@ class RoundBackButton extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
         ),
-        child: const Icon(Icons.chevron_left, size: 22, color: AppColors.text),
+        child: Icon(Icons.chevron_left, size: 22, color: AppTheme.resolveColor(AppColors.text)),
       ),
     );
   }

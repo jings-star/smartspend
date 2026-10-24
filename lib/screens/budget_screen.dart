@@ -39,10 +39,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   void _add() {
     if (_store.availableCategories().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Every category already has a budget',
-            style: AppTheme.body(13, color: Colors.white)),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Every category already has a budget',
+            style: AppTheme.body(13, color: Colors.white),
+          ),
+        ),
+      );
       return;
     }
     showBudgetFormSheet(context);
@@ -51,9 +55,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.terracotta,
+        backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
         foregroundColor: Colors.white,
         elevation: 4,
         shape: const CircleBorder(),
@@ -76,10 +80,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 _TopBar(
                   onSearch: _toggleSearch,
                   searching: _searching,
-                  onAssistant: () => showBudgetAssistantSheet(
-                    context,
-                    budgets: _store.items,
-                  ),
+                  onAssistant: () =>
+                      showBudgetAssistantSheet(context, budgets: _store.items),
                 ),
                 if (_searching) ...[
                   const SizedBox(height: 12),
@@ -92,8 +94,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   padding: const EdgeInsets.only(left: 4, bottom: 10),
                   child: Text(
                     'YOUR BUDGETS',
-                    style: AppTheme.body(10.5,
-                        weight: FontWeight.w700, color: AppColors.textMuted),
+                    style: AppTheme.body(
+                      10.5,
+                      weight: FontWeight.w700,
+                      color: AppTheme.resolveColor(AppColors.textMuted),
+                    ),
                   ),
                 ),
                 if (all.isEmpty)
@@ -109,16 +114,21 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 else
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.paper,
+                      color: AppTheme.resolveColor(AppColors.paper),
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(
+                        color: AppTheme.resolveColor(AppColors.border),
+                      ),
                     ),
                     child: Column(
                       children: [
                         for (int i = 0; i < shown.length; i++) ...[
                           _BudgetRow(budget: shown[i]),
                           if (i != shown.length - 1)
-                            const Divider(height: 1, color: AppColors.border),
+                            Divider(
+                              height: 1,
+                              color: AppTheme.resolveColor(AppColors.border),
+                            ),
                         ],
                       ],
                     ),
@@ -133,10 +143,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
 }
 
 Color _statusColor(BudgetStatus s) => switch (s) {
-      BudgetStatus.safe => AppColors.sage,
-      BudgetStatus.warning => AppColors.gold,
-      BudgetStatus.over => AppColors.coral,
-    };
+  BudgetStatus.safe => AppTheme.resolveColor(AppColors.sage),
+  BudgetStatus.warning => AppTheme.resolveColor(AppColors.gold),
+  BudgetStatus.over => AppTheme.resolveColor(AppColors.coral),
+};
 
 class _TopBar extends StatelessWidget {
   final VoidCallback onSearch;
@@ -153,10 +163,12 @@ class _TopBar extends StatelessWidget {
     Widget square({
       required IconData icon,
       required VoidCallback onTap,
-      Color fill = AppColors.paper,
-      Color iconColor = AppColors.text,
+      Color? fill,
+      Color? iconColor,
       Color? line,
     }) {
+      fill ??= AppTheme.resolveColor(AppColors.paper);
+      iconColor ??= AppTheme.resolveColor(AppColors.text);
       return GestureDetector(
         onTap: onTap,
         child: Container(
@@ -165,7 +177,9 @@ class _TopBar extends StatelessWidget {
           decoration: BoxDecoration(
             color: fill,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: line ?? AppColors.border),
+            border: Border.all(
+              color: line ?? AppTheme.resolveColor(AppColors.border),
+            ),
           ),
           child: Icon(icon, size: 19, color: iconColor),
         ),
@@ -178,7 +192,9 @@ class _TopBar extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           const Align(
-              alignment: Alignment.centerLeft, child: RoundBackButton()),
+            alignment: Alignment.centerLeft,
+            child: RoundBackButton(),
+          ),
           Text('Budgets', style: AppTheme.heading(20)),
           Align(
             alignment: Alignment.centerRight,
@@ -188,15 +204,17 @@ class _TopBar extends StatelessWidget {
                 square(
                   icon: searching ? Icons.close : Icons.search,
                   onTap: onSearch,
-                  fill: searching ? AppColors.terracottaTint : AppColors.paper,
+                  fill: searching
+                      ? AppTheme.resolveColor(AppColors.terracottaTint)
+                      : AppTheme.resolveColor(AppColors.paper),
                 ),
                 const SizedBox(width: 8),
                 square(
                   icon: Icons.auto_awesome,
                   onTap: onAssistant,
-                  fill: AppColors.terracotta,
+                  fill: AppTheme.resolveColor(AppColors.terracotta),
                   iconColor: Colors.white,
-                  line: AppColors.terracotta,
+                  line: AppTheme.resolveColor(AppColors.terracotta),
                 ),
               ],
             ),
@@ -212,28 +230,34 @@ class _SearchField extends StatelessWidget {
   const _SearchField({required this.controller});
 
   OutlineInputBorder _b(Color c) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: c),
-      );
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c),
+  );
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
       autofocus: true,
-      cursorColor: AppColors.terracotta,
+      cursorColor: AppTheme.resolveColor(AppColors.terracotta),
       style: AppTheme.body(13),
       decoration: InputDecoration(
         hintText: 'Search budgets...',
-        hintStyle: AppTheme.body(13, color: AppColors.textFaint),
+        hintStyle: AppTheme.body(
+          13,
+          color: AppTheme.resolveColor(AppColors.textFaint),
+        ),
         filled: true,
-        fillColor: AppColors.paper,
-        prefixIcon: const Icon(Icons.search,
-            size: 18, color: AppColors.terracottaDark),
+        fillColor: AppTheme.resolveColor(AppColors.paper),
+        prefixIcon: Icon(
+          Icons.search,
+          size: 18,
+          color: AppTheme.resolveColor(AppColors.terracottaDark),
+        ),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        border: _b(AppColors.border),
-        enabledBorder: _b(AppColors.border),
-        focusedBorder: _b(AppColors.terracotta),
+        border: _b(AppTheme.resolveColor(AppColors.border)),
+        enabledBorder: _b(AppTheme.resolveColor(AppColors.border)),
+        focusedBorder: _b(AppTheme.resolveColor(AppColors.terracotta)),
       ),
     );
   }
@@ -252,8 +276,9 @@ class _SummaryCard extends StatelessWidget {
       spent += b.spent * b.period.monthlyFactor;
     }
     final left = total - spent;
-    final overCount =
-        budgets.where((b) => b.status == BudgetStatus.over).length;
+    final overCount = budgets
+        .where((b) => b.status == BudgetStatus.over)
+        .length;
     final usedFraction = total <= 0 ? 0.0 : spent / total;
     final symbol = currencySymbol();
 
@@ -266,11 +291,14 @@ class _SummaryCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.terracotta, AppColors.terracottaDark],
+            colors: [
+              AppTheme.resolveColor(AppColors.terracotta),
+              AppTheme.resolveColor(AppColors.terracottaDark),
+            ],
           ),
         ),
         child: Stack(
@@ -293,9 +321,11 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 Text(
                   'TOTAL BUDGETED THIS MONTH',
-                  style: AppTheme.body(10.5,
-                      weight: FontWeight.w700,
-                      color: Colors.white.withValues(alpha: 0.85)),
+                  style: AppTheme.body(
+                    10.5,
+                    weight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -305,8 +335,10 @@ class _SummaryCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '$symbol ${formatMoney(spent)} spent · $leftText',
-                  style: AppTheme.body(11,
-                      color: Colors.white.withValues(alpha: 0.9)),
+                  style: AppTheme.body(
+                    11,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 ClipRRect(
@@ -326,8 +358,9 @@ class _SummaryCard extends StatelessWidget {
                     _Stat(value: '$overCount', label: 'OVER LIMIT'),
                     const SizedBox(width: 22),
                     _Stat(
-                        value: '${(usedFraction * 100).round()}%',
-                        label: 'USED'),
+                      value: '${(usedFraction * 100).round()}%',
+                      label: 'USED',
+                    ),
                   ],
                 ),
               ],
@@ -349,14 +382,23 @@ class _Stat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(value,
-            style: AppTheme.body(14,
-                weight: FontWeight.w800, color: Colors.white)),
+        Text(
+          value,
+          style: AppTheme.body(
+            14,
+            weight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(label,
-            style: AppTheme.body(9.5,
-                weight: FontWeight.w700,
-                color: Colors.white.withValues(alpha: 0.85))),
+        Text(
+          label,
+          style: AppTheme.body(
+            9.5,
+            weight: FontWeight.w700,
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
       ],
     );
   }
@@ -395,15 +437,21 @@ class _BudgetRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(budget.category,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.body(13.5, weight: FontWeight.w800)),
+                      Text(
+                        budget.category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body(13.5, weight: FontWeight.w800),
+                      ),
                       const SizedBox(height: 3),
-                      Text('${budget.period.label} budget',
-                          style: AppTheme.body(10.5,
-                              color: AppColors.textMuted,
-                              weight: FontWeight.w600)),
+                      Text(
+                        '${budget.period.label} budget',
+                        style: AppTheme.body(
+                          10.5,
+                          color: AppTheme.resolveColor(AppColors.textMuted),
+                          weight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -416,22 +464,28 @@ class _BudgetRow extends StatelessWidget {
                         children: [
                           TextSpan(
                             text: '$symbol ${formatMoney(budget.spent)}',
-                            style: AppTheme.body(12.5,
-                                weight: FontWeight.w800),
+                            style: AppTheme.body(12.5, weight: FontWeight.w800),
                           ),
                           TextSpan(
                             text: ' / ${formatMoney(budget.amount)}',
-                            style: AppTheme.body(10.5,
-                                color: AppColors.textMuted,
-                                weight: FontWeight.w600),
+                            style: AppTheme.body(
+                              10.5,
+                              color: AppTheme.resolveColor(AppColors.textMuted),
+                              weight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text('${budget.percent}%',
-                        style: AppTheme.body(11,
-                            weight: FontWeight.w800, color: color)),
+                    Text(
+                      '${budget.percent}%',
+                      style: AppTheme.body(
+                        11,
+                        weight: FontWeight.w800,
+                        color: color,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -442,7 +496,9 @@ class _BudgetRow extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: math.min(budget.progress, 1.0),
                 minHeight: 5,
-                backgroundColor: AppColors.backgroundDeep,
+                backgroundColor: AppTheme.resolveColor(
+                  AppTheme.resolveColor(AppColors.backgroundDeep),
+                ),
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
@@ -469,18 +525,25 @@ class _EmptyState extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: AppColors.terracottaTint,
+                color: AppTheme.resolveColor(AppColors.terracottaTint),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(Icons.pie_chart_outline,
-                  color: AppColors.terracottaDark),
+              child: Icon(
+                Icons.pie_chart_outline,
+                color: AppTheme.resolveColor(AppColors.terracottaDark),
+              ),
             ),
             const SizedBox(height: 14),
             Text(title, style: AppTheme.heading(16)),
             const SizedBox(height: 6),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: AppTheme.body(12, color: AppColors.textMuted)),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppTheme.body(
+                12,
+                color: AppTheme.resolveColor(AppColors.textMuted),
+              ),
+            ),
           ],
         ),
       ),

@@ -71,9 +71,9 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppTheme.resolveColor(AppColors.background),
         elevation: 0,
         title: Text('Assistant', style: AppTheme.heading(18)),
       ),
@@ -109,17 +109,17 @@ class _ChatScreenState extends State<ChatScreen> {
                       constraints: BoxConstraints(
                           maxWidth: MediaQuery.of(context).size.width * 0.78),
                       decoration: BoxDecoration(
-                        color: m.fromUser ? AppColors.terracotta : AppColors.paper,
+                        color: m.fromUser ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.paper),
                         borderRadius: BorderRadius.circular(16),
                         border: m.fromUser
                             ? null
-                            : Border.all(color: AppColors.border),
+                            : Border.all(color: AppTheme.resolveColor(AppColors.border)),
                       ),
                       child: Text(
                         m.text,
                         style: AppTheme.body(13,
                             weight: FontWeight.w600,
-                            color: m.fromUser ? Colors.white : AppColors.text),
+                            color: m.fromUser ? Colors.white : AppTheme.resolveColor(AppColors.text)),
                       ),
                     ),
                   );
@@ -138,12 +138,12 @@ class _ChatScreenState extends State<ChatScreen> {
                       decoration: InputDecoration(
                         hintText: 'Ask about your spending',
                         filled: true,
-                        fillColor: AppColors.paper,
+                        fillColor: AppTheme.resolveColor(AppColors.paper),
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
-                          borderSide: const BorderSide(color: AppColors.border),
+                          borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
                         ),
                       ),
                     ),
@@ -152,7 +152,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   IconButton.filled(
                     onPressed: _send,
                     style: IconButton.styleFrom(
-                        backgroundColor: AppColors.terracotta),
+                        backgroundColor: AppTheme.resolveColor(AppColors.terracotta)),
                     icon: const Icon(Icons.send, color: Colors.white, size: 18),
                   ),
                 ],

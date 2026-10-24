@@ -22,7 +22,7 @@ Future<void> showBudgetFormSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -145,7 +145,7 @@ class _BudgetFormState extends State<_BudgetForm> {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppTheme.resolveColor(AppColors.border),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -164,12 +164,12 @@ class _BudgetFormState extends State<_BudgetForm> {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AppColors.paper,
+                          color: AppTheme.resolveColor(AppColors.paper),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                         ),
-                        child: const Icon(Icons.close,
-                            size: 16, color: AppColors.text),
+                        child: Icon(Icons.close,
+                            size: 16, color: AppTheme.resolveColor(AppColors.text)),
                       ),
                     ),
                   ],
@@ -177,7 +177,7 @@ class _BudgetFormState extends State<_BudgetForm> {
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
 
           Flexible(
             child: SingleChildScrollView(
@@ -288,13 +288,13 @@ class _BudgetFormState extends State<_BudgetForm> {
                       Center(
                         child: TextButton.icon(
                           onPressed: _openSplit,
-                          icon: const Icon(Icons.calendar_view_week_outlined,
-                              size: 16, color: AppColors.terracottaDark),
+                          icon: Icon(Icons.calendar_view_week_outlined,
+                              size: 16, color: AppTheme.resolveColor(AppColors.terracottaDark)),
                           label: Text(
                             'Split by week',
                             style: AppTheme.body(12.5,
                                 weight: FontWeight.w700,
-                                color: AppColors.terracottaDark),
+                                color: AppTheme.resolveColor(AppColors.terracottaDark)),
                           ),
                         ),
                       ),
@@ -304,13 +304,13 @@ class _BudgetFormState extends State<_BudgetForm> {
                       Center(
                         child: TextButton.icon(
                           onPressed: _delete,
-                          icon: const Icon(Icons.delete_outline,
-                              size: 16, color: AppColors.coral),
+                          icon: Icon(Icons.delete_outline,
+                              size: 16, color: AppTheme.resolveColor(AppColors.coral)),
                           label: Text(
                             'Delete budget',
                             style: AppTheme.body(12.5,
                                 weight: FontWeight.w700,
-                                color: AppColors.coral),
+                                color: AppTheme.resolveColor(AppColors.coral)),
                           ),
                         ),
                       ),
@@ -323,20 +323,20 @@ class _BudgetFormState extends State<_BudgetForm> {
           ),
 
           // Pinned buttons (Cancel is the coral button, as in the design)
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Column(
               children: [
                 PrimaryButton(
                   label: 'Save budget',
-                  color: AppColors.sage,
+                  color: AppTheme.resolveColor(AppColors.sage),
                   onPressed: _save,
                 ),
                 const SizedBox(height: 10),
                 PrimaryButton(
                   label: 'Cancel',
-                  color: AppColors.coral,
+                  color: AppTheme.resolveColor(AppColors.coral),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -367,10 +367,10 @@ class _ThresholdChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppColors.terracotta : AppColors.paper,
+          color: selected ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? AppColors.terracotta : AppColors.border,
+            color: selected ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border),
           ),
         ),
         child: Text(
@@ -378,7 +378,7 @@ class _ThresholdChip extends StatelessWidget {
           style: AppTheme.body(
             12.5,
             weight: FontWeight.w800,
-            color: selected ? Colors.white : AppColors.text,
+            color: selected ? Colors.white : AppTheme.resolveColor(AppColors.text),
           ),
         ),
       ),

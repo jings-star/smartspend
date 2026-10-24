@@ -18,8 +18,8 @@ class GoogleButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.paper,
-          side: const BorderSide(color: AppColors.border),
+          backgroundColor: AppTheme.resolveColor(AppColors.paper),
+          side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
           shape: const StadiumBorder(),
         ),
         child: Row(

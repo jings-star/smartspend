@@ -21,6 +21,7 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = AppTheme.resolveColor(this.color);
     return SizedBox(
       width: double.infinity,
       height: 52,

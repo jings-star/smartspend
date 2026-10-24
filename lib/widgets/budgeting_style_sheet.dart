@@ -25,7 +25,7 @@ Future<String?> showBudgetingStyleSheet(BuildContext context,
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -58,7 +58,7 @@ class _BudgetingStyleSheetState extends State<_BudgetingStyleSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: AppTheme.resolveColor(AppColors.border),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -74,12 +74,12 @@ class _BudgetingStyleSheetState extends State<_BudgetingStyleSheet> {
                   child: Container(
                     width: 32,
                     height: 32,
-                    decoration: const BoxDecoration(
-                      color: AppColors.backgroundDeep,
+                    decoration: BoxDecoration(
+                      color: AppTheme.resolveColor(AppColors.backgroundDeep),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.close,
-                        size: 16, color: AppColors.textMuted),
+                    child: Icon(Icons.close,
+                        size: 16, color: AppTheme.resolveColor(AppColors.textMuted)),
                   ),
                 ),
               ],
@@ -87,7 +87,7 @@ class _BudgetingStyleSheetState extends State<_BudgetingStyleSheet> {
             const SizedBox(height: 8),
             Text(
               'Choose how your monthly budget is structured.',
-              style: AppTheme.body(12, color: AppColors.textMuted),
+              style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
             const SizedBox(height: 16),
             for (final s in _styles) ...[
@@ -101,7 +101,7 @@ class _BudgetingStyleSheetState extends State<_BudgetingStyleSheet> {
             const SizedBox(height: 4),
             PrimaryButton(
               label: 'Apply this style',
-              color: AppColors.sage,
+              color: AppTheme.resolveColor(AppColors.sage),
               onPressed: () => Navigator.pop(context, _picked),
             ),
           ],
@@ -127,10 +127,10 @@ class _StyleCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.sageTint : AppColors.paper,
+          color: selected ? AppTheme.resolveColor(AppColors.sageTint) : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? AppColors.sage : AppColors.border,
+            color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.border),
           ),
         ),
         child: Row(
@@ -169,7 +169,7 @@ class _Radio extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: selected ? AppColors.sage : AppColors.textFaint,
+          color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.textFaint),
           width: 1.5,
         ),
       ),
@@ -177,8 +177,8 @@ class _Radio extends StatelessWidget {
           ? Container(
               width: 10,
               height: 10,
-              decoration: const BoxDecoration(
-                color: AppColors.sage,
+              decoration: BoxDecoration(
+                color: AppTheme.resolveColor(AppColors.sage),
                 shape: BoxShape.circle,
               ),
             )

@@ -1,6 +1,7 @@
 import '../models/onboarding_profile.dart';
 import '../models/transaction_item.dart';
 import '../models/tx_category.dart';
+import 'preferences_store.dart';
 
 class _Preset {
   final String name;
@@ -34,13 +35,9 @@ class OnboardingDefaults {
 
   static const themes = ['Light', 'Dark', 'System'];
 
-  /// "How do you manage your budget now?" choices.
-  static const budgetingStyles = [
-    'I do not budget',
-    'In my head',
-    'Notes or spreadsheet',
-    'Another app',
-  ];
+  /// Budgeting style choices. Same list as the Preferences page, so what the
+  /// user picks in onboarding shows up there.
+  static List<String> get budgetingStyles => PreferencesStore.budgetStyles;
 
   /// "How do you get money?" choices.
   static List<String> incomeOptionsFor(String role) {

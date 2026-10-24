@@ -55,7 +55,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final groups = pieGroups(stats);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -74,7 +74,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     textAlign: TextAlign.center,
                     style: AppTheme.body(
                       13,
-                      color: AppColors.textMuted,
+                      color: AppTheme.resolveColor(AppColors.textMuted),
                     ),
                   ),
                 ),
@@ -93,14 +93,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _amountCard(
                 'INCOME',
                 fmtMoney(stats.income),
-                AppColors.sage,
+                AppTheme.resolveColor(AppColors.sage),
               ),
               const SizedBox(height: 10),
 
               _amountCard(
                 'EXPENSES',
                 fmtMoney(stats.expense),
-                AppColors.terracottaDark,
+                AppTheme.resolveColor(AppColors.terracottaDark),
               ),
               const SizedBox(height: 10),
 
@@ -187,7 +187,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 'Your financial overview at a glance.',
                 style: AppTheme.body(
                   12,
-                  color: AppColors.textMuted,
+                  color: AppTheme.resolveColor(AppColors.textMuted),
                 ),
               ),
             ],
@@ -207,7 +207,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(width: 10),
         _roundBtn(
           Icons.description,
-          AppColors.text,
+          AppTheme.resolveColor(AppColors.text),
           Colors.white,
           () => showExportReportSheet(
             context,
@@ -221,12 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _roundBtn(
-    IconData icon,
-    Color fg,
-    Color bg,
-    VoidCallback onTap,
-  ) {
+  Widget _roundBtn(IconData icon, Color fg, Color bg, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -235,7 +230,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         decoration: BoxDecoration(
           color: bg,
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
         ),
         child: Icon(icon, size: 19, color: fg),
       ),
@@ -260,10 +255,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 style: AppTheme.body(15, weight: FontWeight.w800),
               ),
               const SizedBox(width: 4),
-              const Icon(
+              Icon(
                 Icons.expand_more,
                 size: 18,
-                color: AppColors.textMuted,
+                color: AppTheme.resolveColor(AppColors.textMuted),
               ),
             ],
           ),
@@ -283,12 +278,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
         ),
         child: Icon(
           icon,
           size: 18,
-          color: onTap == null ? AppColors.textFaint : AppColors.text,
+          color: onTap == null
+              ? AppTheme.resolveColor(AppColors.textFaint)
+              : AppTheme.resolveColor(AppColors.text),
         ),
       ),
     );
@@ -320,7 +317,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: AppTheme.body(
                     10,
                     weight: FontWeight.w800,
-                    color: AppColors.textMuted,
+                    color: AppTheme.resolveColor(AppColors.textMuted),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -338,8 +335,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       11,
                       weight: FontWeight.w700,
                       color: diff >= 0
-                          ? AppColors.sage
-                          : AppColors.terracottaDark,
+                          ? AppTheme.resolveColor(AppColors.sage)
+                          : AppTheme.resolveColor(AppColors.terracottaDark),
                     ),
                   ),
                 ],
@@ -366,10 +363,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.star,
                 size: 13,
-                color: AppColors.gold,
+                color: AppTheme.resolveColor(AppColors.gold),
               ),
               const SizedBox(width: 6),
               Text(
@@ -377,7 +374,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 style: AppTheme.body(
                   10,
                   weight: FontWeight.w800,
-                  color: AppColors.gold,
+                  color: AppTheme.resolveColor(AppColors.gold),
                 ),
               ),
             ],
@@ -394,7 +391,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             'your spending.',
             style: AppTheme.body(
               12,
-              color: AppColors.textMuted,
+              color: AppTheme.resolveColor(AppColors.textMuted),
             ),
           ),
         ],
@@ -405,25 +402,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _insightCard(PeriodStats s) {
     final top = s.categories.isEmpty ? null : s.categories.first;
     final change = s.expenseChangePct;
-    final base = AppTheme.body(11, color: AppColors.text);
+    final base = AppTheme.body(
+      11,
+      color: AppTheme.resolveColor(AppColors.text),
+    );
     final spans = <InlineSpan>[];
 
     if (top == null) {
       spans.add(
-        TextSpan(
-          text: 'No spending recorded this month.',
-          style: base,
-        ),
+        TextSpan(text: 'No spending recorded this month.', style: base),
       );
     } else {
       spans.addAll([
         TextSpan(
           text: top.key,
-          style: AppTheme.body(
-            11,
-            weight: FontWeight.w800,
-            color: _purple,
-          ),
+          style: AppTheme.body(11, weight: FontWeight.w800, color: _purple),
         ),
         TextSpan(
           text:
@@ -464,7 +457,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,7 +467,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             style: AppTheme.body(
               10,
               weight: FontWeight.w800,
-              color: AppColors.textMuted,
+              color: AppTheme.resolveColor(AppColors.textMuted),
             ),
           ),
           const SizedBox(height: 2),
@@ -489,7 +482,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.terracotta,
+        color: AppTheme.resolveColor(AppColors.terracotta),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -518,9 +511,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Row(
         children: [
@@ -533,7 +526,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: AppTheme.body(
                     10,
                     weight: FontWeight.w800,
-                    color: AppColors.textMuted,
+                    color: AppTheme.resolveColor(AppColors.textMuted),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -544,7 +537,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
           ),
-          const Icon(Icons.show_chart, color: AppColors.textFaint),
+          Icon(
+            Icons.show_chart,
+            color: AppTheme.resolveColor(AppColors.textFaint),
+          ),
         ],
       ),
     );
@@ -553,23 +549,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // ---------- Sections ----------
 
   Widget _sectionTitle(String s) => Text(
-        s,
-        style: AppTheme.body(
-          11,
-          weight: FontWeight.w800,
-          color: AppColors.textMuted,
-        ),
-      );
+    s,
+    style: AppTheme.body(
+      11,
+      weight: FontWeight.w800,
+      color: AppTheme.resolveColor(AppColors.textMuted),
+    ),
+  );
 
   Widget _hint(String s) => Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Center(
-          child: Text(
-            s,
-            style: AppTheme.body(10, color: AppColors.textFaint),
-          ),
+    padding: const EdgeInsets.only(top: 4),
+    child: Center(
+      child: Text(
+        s,
+        style: AppTheme.body(
+          10,
+          color: AppTheme.resolveColor(AppColors.textFaint),
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _legendRow(PieGroup g, PeriodStats s) {
     final pct = s.totalExpenseForPct <= 0
@@ -583,10 +582,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Container(
             width: 7,
             height: 7,
-            decoration: BoxDecoration(
-              color: g.color,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: g.color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
           Text(catEmoji(g.label), style: const TextStyle(fontSize: 11)),
@@ -649,7 +645,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         style: AppTheme.body(
                           11,
                           weight: FontWeight.w700,
-                          color: AppColors.textMuted,
+                          color: AppTheme.resolveColor(AppColors.textMuted),
                         ),
                       ),
                     ],
@@ -660,7 +656,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: LinearProgressIndicator(
                       value: max <= 0 ? 0 : e.value / max,
                       minHeight: 6,
-                      backgroundColor: AppColors.border,
+                      backgroundColor: AppTheme.resolveColor(AppColors.border),
                       valueColor: AlwaysStoppedAnimation(color),
                     ),
                   ),
@@ -668,10 +664,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             const SizedBox(width: 6),
-            const Icon(
+            Icon(
               Icons.chevron_right,
               size: 18,
-              color: AppColors.textFaint,
+              color: AppTheme.resolveColor(AppColors.textFaint),
             ),
           ],
         ),

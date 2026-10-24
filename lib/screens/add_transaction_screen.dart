@@ -104,7 +104,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }) {
     return showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -126,15 +126,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: emoji
-                            ? (kCategoryEmoji[o] != null
-                                  ? Text(
-                                      kCategoryEmoji[o]!,
-                                      style: const TextStyle(fontSize: 20),
-                                    )
-                                  : Icon(
-                                      CategoryStore.instance.iconFor(o),
-                                      color: AppColors.terracotta,
-                                    ))
+                            ? Text(
+                                CategoryStore.instance.emojiFor(o),
+                                style: const TextStyle(fontSize: 20),
+                              )
                             : null,
                         title: Text(
                           o,
@@ -192,11 +187,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (text.isEmpty || _category != null) return; // don't override the user's choice
 
     final r = await suggestFromText(text);
-    if (r == null || !mounted) return;
+    if (!mounted) return;
+
+    // Server unreachable: still guess from keywords on this phone.
+    if (r == null) {
+      final guess = CategoryStore.instance
+          .suggestFromKeywords(text, _type == TxType.expense);
+      if (guess != null && _category == null) {
+        setState(() => _category = guess);
+      }
+      return;
+    }
 
     final newType = r['type'] == 'income' ? TxType.income : TxType.expense;
     final cats = CategoryStore.instance.names(newType == TxType.expense);
-    final cat = r['category'] as String?;
+    // Server answer first, then a keyword match if the server had none.
+    final cat = (r['category'] as String?) ??
+        CategoryStore.instance
+            .suggestFromKeywords(text, newType == TxType.expense);
     final amt = r['amount'];
     final title = (r['title'] as String?)?.trim() ?? '';
 
@@ -297,7 +305,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final categories = CategoryStore.instance.names(isExpense);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: Column(
           children: [
@@ -314,14 +322,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AppColors.paper,
+                          color: AppTheme.resolveColor(AppColors.paper),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.chevron_left,
                           size: 20,
-                          color: AppColors.text,
+                          color: AppTheme.resolveColor(AppColors.text),
                         ),
                       ),
                     ),
@@ -340,7 +348,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       Expanded(
                         child: _typePill(
                           'Expense',
-                          AppColors.coral,
+                          AppTheme.resolveColor(AppColors.coral),
                           isExpense,
                           () => _setType(TxType.expense),
                         ),
@@ -349,7 +357,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       Expanded(
                         child: _typePill(
                           'Income',
-                          AppColors.sage,
+                          AppTheme.resolveColor(AppColors.sage),
                           !isExpense,
                           () => _setType(TxType.income),
                         ),
@@ -369,7 +377,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       style: AppTheme.body(
                         14,
                         weight: FontWeight.w700,
-                        color: AppColors.text,
+                        color: AppTheme.resolveColor(AppColors.text),
                       ),
                       decoration: InputDecoration(
                         isDense: true,
@@ -378,13 +386,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         prefixStyle: AppTheme.body(
                           14,
                           weight: FontWeight.w700,
-                          color: AppColors.textMuted,
+                          color: AppTheme.resolveColor(AppColors.textMuted),
                         ),
                         hintText: '0',
                         hintStyle: AppTheme.body(
                           14,
                           weight: FontWeight.w700,
-                          color: AppColors.textFaint,
+                          color: AppTheme.resolveColor(AppColors.textFaint),
                         ),
                       ),
                     ),
@@ -439,7 +447,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         hintStyle: AppTheme.body(
                           14,
                           weight: FontWeight.w600,
-                          color: AppColors.textFaint,
+                          color: AppTheme.resolveColor(AppColors.textFaint),
                         ),
                       ),
                     ),
@@ -454,7 +462,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       const Spacer(),
                       Switch(
                         value: _split,
-                        activeTrackColor: AppColors.terracotta,
+                        activeTrackColor: AppTheme.resolveColor(AppColors.terracotta),
                         activeThumbColor: Colors.white,
                         onChanged: (v) => setState(() => _split = v),
                       ),
@@ -469,7 +477,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
               child: PrimaryButton(
                 label: 'Save transaction',
-                color: AppColors.sage,
+                color: AppTheme.resolveColor(AppColors.sage),
                 onPressed: _save,
               ),
             ),
@@ -516,7 +524,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     style: AppTheme.body(
       14,
       weight: FontWeight.w600,
-      color: filled ? AppColors.text : AppColors.textFaint,
+      color: filled ? AppTheme.resolveColor(AppColors.text) : AppTheme.resolveColor(AppColors.textFaint),
     ),
   );
 
@@ -524,9 +532,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Column(
         children: [
@@ -537,7 +545,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               onDismissed: (_) => _removeSplit(i),
               background: Container(
                 alignment: Alignment.centerRight,
-                child: const Icon(Icons.delete_outline, color: AppColors.coral),
+                child: Icon(Icons.delete_outline, color: AppTheme.resolveColor(AppColors.coral)),
               ),
               child: InkWell(
                 onTap: () => _openSplitSheet(index: i), // edit
@@ -551,8 +559,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: i.isEven
-                              ? AppColors.sageTint
-                              : AppColors.coralTint,
+                              ? AppTheme.resolveColor(AppColors.sageTint)
+                              : AppTheme.resolveColor(AppColors.coralTint),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -572,16 +580,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         style: AppTheme.body(
                           13,
                           weight: FontWeight.w800,
-                          color: AppColors.terracottaDark,
+                          color: AppTheme.resolveColor(AppColors.terracottaDark),
                         ),
                       ),
                       const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () => _removeSplit(i), // delete
-                        child: const Icon(
+                        child: Icon(
                           Icons.close,
                           size: 16,
-                          color: AppColors.textFaint,
+                          color: AppTheme.resolveColor(AppColors.textFaint),
                         ),
                       ),
                     ],
@@ -589,7 +597,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
               ),
             ),
-            const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
           ],
           TextButton(
             onPressed: () => _openSplitSheet(), // create
@@ -598,7 +606,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               style: AppTheme.body(
                 11,
                 weight: FontWeight.w700,
-                color: AppColors.terracottaDark,
+                color: AppTheme.resolveColor(AppColors.terracottaDark),
               ),
             ),
           ),
@@ -628,7 +636,7 @@ class _FieldBox extends StatelessWidget {
       style: AppTheme.body(
         10,
         weight: FontWeight.w700,
-        color: AppColors.textFaint,
+        color: AppTheme.resolveColor(AppColors.textFaint),
       ),
     );
 
@@ -640,9 +648,9 @@ class _FieldBox extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: AppColors.paper,
+            color: AppTheme.resolveColor(AppColors.paper),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
           ),
           child: stacked
               ? Column(
@@ -709,13 +717,13 @@ class _DuplicateDialog extends StatelessWidget {
     ];
     for (int i = 0; i < all.length; i++) {
       if (i > 0) {
-        rows.add(const Divider(height: 1, color: AppColors.border));
+        rows.add(Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)));
       }
       rows.add(_row(all[i].$1, isNew: all[i].$2));
     }
 
     return Dialog(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Padding(
@@ -727,13 +735,13 @@ class _DuplicateDialog extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.coralTint,
+                color: AppTheme.resolveColor(AppColors.coralTint),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.warning_amber_rounded,
                 size: 24,
-                color: AppColors.terracottaDark,
+                color: AppTheme.resolveColor(AppColors.terracottaDark),
               ),
             ),
             const SizedBox(height: 14),
@@ -744,7 +752,7 @@ class _DuplicateDialog extends StatelessWidget {
               child: Text(
                 'Similar transaction with the same date has been detected!',
                 textAlign: TextAlign.center,
-                style: AppTheme.body(12, color: AppColors.textMuted),
+                style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
               ),
             ),
             const SizedBox(height: 18),
@@ -752,7 +760,7 @@ class _DuplicateDialog extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                 ),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -767,8 +775,8 @@ class _DuplicateDialog extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: () => Navigator.pop(context, true),
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: AppColors.paper,
-                  side: const BorderSide(color: AppColors.border),
+                  backgroundColor: AppTheme.resolveColor(AppColors.paper),
+                  side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(25),
                   ),
@@ -778,7 +786,7 @@ class _DuplicateDialog extends StatelessWidget {
                   style: AppTheme.body(
                     13,
                     weight: FontWeight.w700,
-                    color: AppColors.text,
+                    color: AppTheme.resolveColor(AppColors.text),
                   ),
                 ),
               ),
@@ -786,7 +794,7 @@ class _DuplicateDialog extends StatelessWidget {
             const SizedBox(height: 12),
             PrimaryButton(
               label: 'Discard this entry',
-              color: AppColors.terracotta,
+              color: AppTheme.resolveColor(AppColors.terracotta),
               onPressed: () => Navigator.pop(context, false),
             ),
           ],
@@ -806,11 +814,11 @@ class _DuplicateDialog extends StatelessWidget {
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isNew ? AppColors.coralTint : AppColors.sageTint,
+              color: isNew ? AppTheme.resolveColor(AppColors.coralTint) : AppTheme.resolveColor(AppColors.sageTint),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              kCategoryEmoji[t.category] ?? '📦',
+              CategoryStore.instance.emojiFor(t.category),
               style: const TextStyle(fontSize: 18),
             ),
           ),
@@ -827,7 +835,7 @@ class _DuplicateDialog extends StatelessWidget {
                         style: AppTheme.body(
                           13,
                           weight: FontWeight.w700,
-                          color: AppColors.text,
+                          color: AppTheme.resolveColor(AppColors.text),
                         ),
                       ),
                       if (isNew)
@@ -836,7 +844,7 @@ class _DuplicateDialog extends StatelessWidget {
                           style: AppTheme.body(
                             11,
                             weight: FontWeight.w700,
-                            color: AppColors.terracottaDark,
+                            color: AppTheme.resolveColor(AppColors.terracottaDark),
                           ),
                         ),
                     ],
@@ -845,7 +853,7 @@ class _DuplicateDialog extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   _when(t.date),
-                  style: AppTheme.body(11, color: AppColors.textMuted),
+                  style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
                 ),
               ],
             ),
@@ -856,7 +864,7 @@ class _DuplicateDialog extends StatelessWidget {
             style: AppTheme.body(
               13,
               weight: FontWeight.w800,
-              color: isExpense ? AppColors.terracottaDark : AppColors.sage,
+              color: isExpense ? AppTheme.resolveColor(AppColors.terracottaDark) : AppTheme.resolveColor(AppColors.sage),
             ),
           ),
         ],

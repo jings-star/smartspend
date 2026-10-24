@@ -47,7 +47,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: AppColors.paper,
+        backgroundColor: AppTheme.resolveColor(AppColors.paper),
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         child: Padding(
@@ -55,10 +55,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const IconBadge(
+              IconBadge(
                 icon: Icons.mark_email_read_outlined,
-                background: AppColors.sageTint,
-                iconColor: AppColors.sage,
+                background: AppTheme.resolveColor(AppColors.sageTint),
+                iconColor: AppTheme.resolveColor(AppColors.sage),
               ),
               const SizedBox(height: 16),
               Text('Check your email',
@@ -67,7 +67,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               Text(
                 'Reset link sent to',
                 textAlign: TextAlign.center,
-                style: AppTheme.body(13, color: AppColors.textMuted),
+                style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
               ),
               const SizedBox(height: 2),
               Text(
@@ -79,12 +79,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               Text(
                 'The link expires in 1 hour. Check your spam folder if you don\'t see it.',
                 textAlign: TextAlign.center,
-                style: AppTheme.body(12, color: AppColors.textFaint),
+                style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textFaint)),
               ),
               const SizedBox(height: 22),
               PrimaryButton(
                 label: 'OK',
-                color: AppColors.sage,
+                color: AppTheme.resolveColor(AppColors.sage),
                 onPressed: () => Navigator.pop(ctx),
               ),
             ],
@@ -124,11 +124,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final labelStyle = AppTheme.body(
       11,
       weight: FontWeight.w700,
-      color: AppColors.textMuted,
+      color: AppTheme.resolveColor(AppColors.textMuted),
     ).copyWith(letterSpacing: 0.6);
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       body: SafeArea(
         child: Column(
           children: [
@@ -159,7 +159,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         child: Text(
                           "Enter the email on your account and we'll send a link to reset it.",
                           textAlign: TextAlign.center,
-                          style: AppTheme.body(13, color: AppColors.textMuted),
+                          style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
                         ),
                       ),
                       const SizedBox(height: 28),
@@ -170,7 +170,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         validator: Validators.email,
                         onFieldSubmitted: (_) => _loading ? null : _sendLink(),
                         style: AppTheme.body(15),
-                        cursorColor: AppColors.terracotta,
+                        cursorColor: AppTheme.resolveColor(AppColors.terracotta),
                         decoration: InputDecoration(
                           labelText: 'EMAIL ADDRESS',
                           labelStyle: labelStyle,
@@ -178,19 +178,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           floatingLabelBehavior: FloatingLabelBehavior.always,
                           hintText: 'name@example.com',
                           hintStyle:
-                              AppTheme.body(15, color: AppColors.textFaint),
+                              AppTheme.body(15, color: AppTheme.resolveColor(AppColors.textFaint)),
                           filled: true,
-                          fillColor: AppColors.paper,
+                          fillColor: AppTheme.resolveColor(AppColors.paper),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 18,
                           ),
-                          border: _border(AppColors.border),
-                          enabledBorder: _border(AppColors.border),
-                          focusedBorder: _border(AppColors.terracotta),
-                          errorBorder: _border(AppColors.coral),
-                          focusedErrorBorder: _border(AppColors.coral),
-                          errorStyle: AppTheme.body(12, color: AppColors.coral),
+                          border: _border(AppTheme.resolveColor(AppColors.border)),
+                          enabledBorder: _border(AppTheme.resolveColor(AppColors.border)),
+                          focusedBorder: _border(AppTheme.resolveColor(AppColors.terracotta)),
+                          errorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+                          focusedErrorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+                          errorStyle: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.coral)),
                         ),
                       ),
                       const SizedBox(height: 10),

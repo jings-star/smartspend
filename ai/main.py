@@ -8,10 +8,22 @@ from pydantic import BaseModel
 import firebase_admin
 from firebase_admin import credentials, firestore
 
+# NEW: role-aware profile (Student / Working Adult)
+from financial_profile import router as profile_router, ProfileRequest, build_profile
+
 load_dotenv()
-firebase_admin.initialize_app(
-    credentials.Certificate(os.getenv("GOOGLE_APPLICATION_CREDENTIALS"))
-)
+
+# NEW: a readable message instead of a crash that just says "site can't be reached".
+_cred_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+if not _cred_path or not os.path.exists(_cred_path):
+    raise SystemExit(
+        "\nSERVER NOT STARTED: GOOGLE_APPLICATION_CREDENTIALS is missing or the file "
+        f"does not exist.\n  value: {_cred_path!r}\n"
+        "Check your .env file (it must be in the folder you run uvicorn from) and "
+        "that the path points to your Firebase service-account .json file.\n"
+    )
+
+firebase_admin.initialize_app(credentials.Certificate(_cred_path))
 db = firestore.client()
 app = FastAPI()
 
@@ -22,6 +34,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(profile_router)  # NEW: adds POST /profile
+
 MY_TZ = timezone(timedelta(hours=8))  # Malaysia time
 
 
@@ -31,12 +45,48 @@ def home():
 
 
 # ---------- 1. AUTO-CATEGORIZE ----------
-EXPENSE_CATS = ["Food", "Shopping", "Transport", "Bills", "Personal Care",
-                "Entertainment", "Health", "Education"]
-INCOME_CATS = ["Salary", "Allowance", "Gift", "Other"]
+# Every category the app can create (CategoryStore + onboarding). The names must
+# match the app exactly. Users can also make their own categories; those are
+# learned through /learn instead of keywords.
+EXPENSE_CATS = ["Food", "Groceries", "Transport", "Shopping", "Bills",
+                "Phone & Data", "Personal Care", "Entertainment", "Health",
+                "Education", "Tuition & Fees", "Books & Supplies", "Rent",
+                "Insurance", "Loan Repayment", "Tax", "Family Support", "Other"]
+INCOME_CATS = ["Salary", "Allowance", "Part-time job", "Scholarship",
+               "Study loan", "Freelance", "Bonus", "Business", "Investment",
+               "Gift", "Other"]
 
-# Order matters: the first category that matches wins.
+# A student does not have Rent, an adult does not have Tuition & Fees, and so on.
+# When the user lacks the category we matched, try these in order. If none of
+# them exist either, the match is skipped and the next category is tried.
+FALLBACKS = {
+    "Groceries": ["Food"],
+    "Tuition & Fees": ["Education"],
+    "Books & Supplies": ["Education"],
+    "Phone & Data": ["Bills"],
+    "Rent": ["Bills"],
+    "Insurance": ["Bills"],
+    "Loan Repayment": ["Bills"],
+    "Tax": ["Bills"],
+    # income
+    "Bonus": ["Salary"],
+    "Part-time job": ["Salary", "Allowance"],
+    "Scholarship": ["Allowance"],
+    "Study loan": ["Allowance"],
+    "Freelance": ["Salary"],
+    "Business": ["Salary"],
+}
+
+# Order matters: the first category that matches wins, so specific categories
+# come before general ones.
 KEYWORDS = {
+    "Loan Repayment": ["loan", "instalment", "installment", "repayment", "repay",
+                       "hutang", "car loan", "housing loan"],
+    "Rent": ["rent", "rental", "landlord", "mortgage", "sewa"],
+    "Insurance": ["insurance", "takaful", "insurans"],
+    "Groceries": ["grocery", "groceries", "supermarket", "mydin", "giant",
+                  "aeon", "tesco", "lotus", "99 speedmart", "kk mart",
+                  "7 eleven", "7-eleven", "econsave", "market", "pasar", "grocer"],
     "Food": ["starbucks", "mcd", "mcdonald", "kfc", "restaurant", "cafe", "nasi",
              "makan", "grab food", "grabfood", "foodpanda", "pizza", "coffee",
              "lunch", "dinner", "breakfast", "supper", "mamak", "teh", "bubble tea",
@@ -44,23 +94,23 @@ KEYWORDS = {
              "roti", "mee", "laksa", "satay", "kopi", "kopitiam", "zus", "chagee",
              "subway", "dominos", "texas chicken", "secret recipe", "sushi",
              "ramen", "noodle", "noodles", "bakery", "bread", "ice cream",
-             "dessert", "juice", "milk tea", "tea", "grocery", "groceries",
-             "mydin", "giant", "aeon", "tesco", "lotus", "99 speedmart", "kk mart",
-             "7 eleven", "7-eleven", "market", "pasar"],
+             "dessert", "juice", "milk tea", "tea"],
     "Transport": ["grab", "petrol", "shell", "petronas", "petron", "caltex", "toll",
                   "lrt", "mrt", "ktm", "erl", "monorail", "parking", "touch n go",
                   "tng", "bus", "taxi", "fuel", "uber", "mycar", "bolt", "indrive",
                   "train", "flight", "airasia", "car wash", "road tax", "saman"],
+    "Tax": ["tax", "lhdn", "zakat", "cukai"],
     "Shopping": ["shopee", "lazada", "tiktok shop", "mall", "uniqlo", "zalora",
                  "clothes", "shirt", "shoes", "mr diy", "daiso", "ikea", "h&m",
                  "shein", "bag", "dress", "pants", "gift shop", "gadget",
                  "phone case", "taobao", "aliexpress", "amazon", "ebay",
                  "johor premium outlet", "jpo"],
-    "Bills": ["tnb", "unifi", "water bill", "syabas", "air selangor", "celcom",
-              "maxis", "digi", "u mobile", "umobile", "hotlink", "yes 5g", "rent",
-              "insurance", "electric", "electricity", "bill", "topup", "top up",
-              "reload", "prepaid", "postpaid", "internet", "wifi", "loan",
-              "installment", "instalment", "subscription"],
+    "Phone & Data": ["celcom", "maxis", "digi", "u mobile", "umobile", "hotlink",
+                     "yes 5g", "data plan", "mobile data", "phone bill",
+                     "prepaid", "postpaid", "top up", "topup"],
+    "Bills": ["tnb", "unifi", "water bill", "syabas", "air selangor", "electric",
+              "electricity", "bill", "reload", "internet", "wifi",
+              "subscription", "astro"],
     "Personal Care": ["haircut", "hair cut", "salon", "barber", "shampoo",
                       "skincare", "watsons", "guardian", "toothpaste", "soap",
                       "makeup", "laundry", "dobi", "spa", "massage", "nails",
@@ -72,18 +122,39 @@ KEYWORDS = {
     "Health": ["pharmacy", "clinic", "hospital", "doctor", "medicine", "vitamin",
                "dentist", "dental", "checkup", "check up", "supplement", "panadol",
                "mask", "optometrist", "glasses", "contact lens", "physio"],
-    "Education": ["tuition", "book", "books", "textbook", "course", "exam", "school",
-                  "college", "university", "stationery", "pen", "fees", "fee",
-                  "assignment", "printing", "print", "photocopy", "workshop",
-                  "class", "ptptn repayment", "uniform", "kolej"],
+    "Tuition & Fees": ["tuition", "semester", "fees", "yuran", "exam fee",
+                       "registration fee", "course fee"],
+    "Books & Supplies": ["book", "books", "textbook", "notebook", "stationery",
+                         "supplies", "printing", "print", "photocopy", "pen"],
+    "Education": ["course", "exam", "school", "college", "university",
+                  "assignment", "workshop", "class", "uniform", "kolej", "fee"],
+    "Family Support": ["family support", "parents", "ibu bapa", "duit mak",
+                       "remittance"],
 }
 
+# Order matters here too.
 INCOME_KEYWORDS = {
-    "Salary": ["salary", "gaji", "payroll", "wage", "wages", "bonus", "commission"],
-    "Allowance": ["allowance", "duit belanja", "pocket money", "ptptn", "scholarship",
-                  "biasiswa", "bantuan"],
+    "Bonus": ["bonus", "incentive"],
+    "Salary": ["salary", "gaji", "payroll"],
+    "Part-time job": ["part time", "part-time", "wage", "wages", "shift"],
+    "Freelance": ["freelance", "commission", "gig", "side income"],
+    "Scholarship": ["scholarship", "biasiswa", "bursary", "stipend", "bantuan"],
+    "Study loan": ["study loan", "ptptn"],
+    "Allowance": ["allowance", "duit belanja", "pocket money"],
+    "Business": ["business", "sales", "client"],
+    "Investment": ["dividend", "stock", "stocks"],
     "Gift": ["gift", "angpao", "ang pao", "duit raya", "hongbao", "red packet"],
 }
+
+# Income words that are also common in expenses ("gift shop", "business lunch").
+# If one of these matches AND an expense keyword matches, it is an expense.
+WEAK_INCOME = {"gift", "wage", "wages", "shift", "commission", "bantuan",
+               "ptptn", "business", "sales", "client", "stock", "stocks",
+               "gig", "part time", "part-time", "incentive"}
+
+# Words that mean money going out, even if an income word is also present
+# ("ptptn repayment" is a loan payment, not study-loan income).
+REPAY_WORDS = ["repayment", "repay", "instalment", "installment", "bayar"]
 
 
 def has_word(text: str, word: str) -> bool:
@@ -91,20 +162,48 @@ def has_word(text: str, word: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None
 
 
-def categorize_text(text: str):
-    t = text.lower()
-    for cat, words in KEYWORDS.items():
-        if any(has_word(t, w) for w in words):
-            return cat
+def resolve(cat: str, available):
+    """Map a matched category to one the user really has.
+
+    available = the user's category names (None = unknown, accept as is).
+    Returns the user's own spelling, or None if neither the category nor any
+    fallback exists for this user.
+    """
+    if available is None:
+        return cat
+    have = {a.strip().lower(): a for a in available}
+    for c in [cat] + FALLBACKS.get(cat, []):
+        if c.lower() in have:
+            return have[c.lower()]
     return None
 
 
-def detect_type(text: str):
+def has_expense_keyword(text: str) -> bool:
     t = text.lower()
-    for cat, words in INCOME_KEYWORDS.items():
+    return any(has_word(t, w) for words in KEYWORDS.values() for w in words)
+
+
+def categorize_text(text: str, available=None):
+    t = text.lower()
+    for cat, words in KEYWORDS.items():
         if any(has_word(t, w) for w in words):
-            return "income", cat
-    return "expense", categorize_text(text)
+            found = resolve(cat, available)
+            if found:
+                return found
+    return None
+
+
+def detect_type(text: str, expense_names=None, income_names=None):
+    t = text.lower()
+    if not any(has_word(t, w) for w in REPAY_WORDS):
+        for cat, words in INCOME_KEYWORDS.items():
+            hit = next((w for w in words if has_word(t, w)), None)
+            if hit is None:
+                continue
+            if hit in WEAK_INCOME and has_expense_keyword(text):
+                break  # e.g. "gift shop": the expense reading wins
+            return "income", resolve(cat, income_names)
+    return "expense", categorize_text(text, expense_names)
 
 
 def parse_expense(text: str):
@@ -140,6 +239,11 @@ def recall(user_id: str, title: str):
 class ExpenseText(BaseModel):
     text: str
     user_id: str | None = None
+    # NEW (optional): the category names this user has right now. Send
+    # CategoryStore.instance.names(true) / names(false). Without them the
+    # server answers from the full lists above, like before.
+    expense_categories: list[str] | None = None
+    income_categories: list[str] | None = None
 
 
 class LearnRequest(BaseModel):
@@ -160,26 +264,31 @@ def categorize(req: ExpenseText):
         except Exception:
             mem = None
         if mem:
-            return {"title": title, "amount": amount,
-                    "category": mem.get("category"),
-                    "type": mem.get("type", "expense"),
-                    "source": "memory"}
+            mem_type = mem.get("type", "expense")
+            have = req.income_categories if mem_type == "income" else req.expense_categories
+            mem_cat = mem.get("category")
+            # Ignore a remembered category the user has since renamed or deleted.
+            if have is None or (mem_cat or "").strip().lower() in {h.strip().lower() for h in have}:
+                return {"title": title, "amount": amount,
+                        "category": mem_cat, "type": mem_type,
+                        "source": "memory"}
 
-    # 2) keyword lists
-    tx_type, category = detect_type(req.text)
+    # 2) keyword lists (only categories this user has, with fallbacks)
+    tx_type, category = detect_type(req.text, req.expense_categories,
+                                    req.income_categories)
     return {"title": title, "amount": amount, "category": category,
             "type": tx_type, "source": "keywords" if category else "unknown"}
 
 
 @app.post("/learn")
 def learn(req: LearnRequest):
-    valid = INCOME_CATS if req.type == "income" else EXPENSE_CATS
-    if req.category not in valid:
-        return {"saved": False, "reason": "unknown category"}
+    category = req.category.strip()
+    if not category or len(category) > 50:
+        return {"saved": False, "reason": "invalid category"}
     ref = memory_ref(req.user_id, req.title)
     if ref is None:
         return {"saved": False, "reason": "empty title"}
-    ref.set({"category": req.category, "type": req.type,
+    ref.set({"category": category, "type": req.type,
              "title": req.title.strip(),
              "updatedAt": firestore.SERVER_TIMESTAMP})
     return {"saved": True}
@@ -247,6 +356,7 @@ def period_range(q: str):
 class ChatRequest(BaseModel):
     user_id: str
     message: str
+    user_type: str = "Student"  # NEW: 'Student' or 'Working Adult'
 
 
 HELP = ("I can answer things like:\n"
@@ -255,7 +365,77 @@ HELP = ("I can answer things like:\n"
         "• How much on food last month?\n"
         "• Show my breakdown this week\n"
         "• What's my income this month?\n"
-        "• What's my balance this month?")
+        "• What's my balance this month?\n"
+        "• Give me some advice")
+
+# NEW: questions that should get advice judged for the user's type.
+ADVICE_WORDS = ["advice", "tip", "tips", "suggest", "suggestion", "recommend", "profile"]
+ADVICE_PHRASES = ["should i save", "how am i doing", "on track", "financial profile"]
+# Must match kDebtCategory in the app (compared in lower case).
+DEBT_CATEGORY = "loan repayment"
+
+# Extra ways to ask for a category in chat, e.g. "how much on tuition".
+# "A & B" names are also split automatically into "a" and "b".
+CATEGORY_ALIASES = {
+    "groceries": ["grocery"],
+    "bills": ["bill"],
+    "transport": ["transportation"],
+    "tuition & fees": ["fee"],
+    "books & supplies": ["book"],
+    "loan repayment": ["loan", "repayment"],
+    "family support": ["family"],
+    "rent": ["rental"],
+    "health": ["medical"],
+}
+
+
+def category_aliases(name: str) -> set:
+    n = name.strip().lower()
+    out = {n}
+    for part in re.split(r"\s*(?:&|/|\band\b)\s*", n):
+        if len(part) >= 3:
+            out.add(part)
+    out.update(CATEGORY_ALIASES.get(n, []))
+    return out
+
+
+def find_category_in_question(q: str, names):
+    """Category named in the question; the longest matching alias wins."""
+    best, best_len = None, 0
+    for cat in names:
+        for alias in category_aliases(cat):
+            if len(alias) > best_len and has_word(q, alias):
+                best, best_len = cat, len(alias)
+    return best
+
+
+def advice_reply(user_type: str, transactions: list) -> str:
+    """This month's numbers -> tips for a Student or a Working Adult."""
+    now = datetime.now(MY_TZ)
+    first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month = [e for e in transactions if e["_dt"] and first <= e["_dt"] <= now]
+
+    income = sum(e["amount"] for e in month if e["_income"])
+    spent = [e for e in month if not e["_income"]]
+    expenses = sum(e["amount"] for e in spent)
+    debt = sum(e["amount"] for e in spent
+               if e["category"].strip().lower() == DEBT_CATEGORY)
+    by_category = defaultdict(float)
+    for e in spent:
+        by_category[e["category"]] += e["amount"]
+
+    profile = build_profile(ProfileRequest(
+        user_type=user_type,
+        currency="RM",
+        monthly_income=income,
+        monthly_expenses=expenses,
+        monthly_savings=max(income - expenses, 0),
+        debt_payments=debt,
+        category_spend=dict(by_category),
+        expense_count=len(spent),
+    ))
+    lines = "\n".join(f"• {t}" for t in profile.tips)
+    return f"Tips for a {profile.user_type.value.lower()} (this month):\n{lines}"
 
 
 @app.post("/chat")
@@ -263,6 +443,12 @@ def chat(req: ChatRequest):
     q = req.message.lower()
     start, end, label = period_range(q)
     all_tx = load_transactions(req.user_id)
+    everything = all_tx  # NEW: unfiltered copy, advice always uses this month
+
+    # NEW: advice judged by user type
+    if any(has_word(q, w) for w in ADVICE_WORDS) or any(p in q for p in ADVICE_PHRASES):
+        return {"reply": advice_reply(req.user_type, everything)}
+
     if start:
         all_tx = [e for e in all_tx if e["_dt"] and start <= e["_dt"] <= end]
 
@@ -288,11 +474,11 @@ def chat(req: ChatRequest):
         totals[e["category"]] += e["amount"]
     grand = sum(totals.values()) or 1
 
-    # A specific category, e.g. "how much on food"
-    for cat in totals:
-        if has_word(q, cat.lower()):
-            amt = totals[cat]
-            return {"reply": f"You spent RM{amt:.2f} on {cat} {label} ({amt/grand:.0%} of your spending)."}
+    # A specific category, e.g. "how much on food" or "how much on tuition"
+    cat = find_category_in_question(q, totals)
+    if cat:
+        amt = totals[cat]
+        return {"reply": f"You spent RM{amt:.2f} on {cat} {label} ({amt/grand:.0%} of your spending)."}
 
     # Biggest category
     if any(has_word(q, w) for w in ["most", "biggest", "highest", "top"]):
@@ -314,10 +500,3 @@ def chat(req: ChatRequest):
         return {"reply": f"You spent RM{grand:.2f} {label} across {len(expenses)} expenses."}
 
     return {"reply": HELP}
-
-
-# Development only: remove before sharing the app.
-@app.get("/debug/{user_id}")
-def debug(user_id: str):
-    docs = db.collection("users").document(user_id).collection("transactions").limit(3).stream()
-    return [{"id": d.id, **{k: f"{v} ({type(v).__name__})" for k, v in d.to_dict().items()}} for d in docs]

@@ -16,7 +16,7 @@ class FormLabel extends StatelessWidget {
       child: Text(
         text,
         style: AppTheme.body(10.5,
-            weight: FontWeight.w700, color: AppColors.textMuted),
+            weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.textMuted)),
       ),
     );
   }
@@ -71,21 +71,21 @@ class FormInput extends StatelessWidget {
       validator: validator,
       maxLines: maxLines,
       textCapitalization: capitalization,
-      cursorColor: AppColors.terracotta,
+      cursorColor: AppTheme.resolveColor(AppColors.terracotta),
       style: AppTheme.body(13),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: AppTheme.body(13, color: AppColors.textFaint),
+        hintStyle: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textFaint)),
         filled: true,
-        fillColor: AppColors.paper,
+        fillColor: AppTheme.resolveColor(AppColors.paper),
         contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        prefixIcon: Icon(icon, size: 18, color: AppColors.terracottaDark),
-        border: _border(AppColors.border),
-        enabledBorder: _border(AppColors.border),
-        focusedBorder: _border(AppColors.terracotta),
-        errorBorder: _border(AppColors.coral),
-        focusedErrorBorder: _border(AppColors.coral),
-        errorStyle: AppTheme.body(11, color: AppColors.coral),
+        prefixIcon: Icon(icon, size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
+        border: _border(AppTheme.resolveColor(AppColors.border)),
+        enabledBorder: _border(AppTheme.resolveColor(AppColors.border)),
+        focusedBorder: _border(AppTheme.resolveColor(AppColors.terracotta)),
+        errorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+        focusedErrorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+        errorStyle: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.coral)),
       ),
     );
   }
@@ -102,9 +102,9 @@ class FormBox extends StatelessWidget {
       height: 50,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: child,
     );
@@ -133,7 +133,7 @@ class FormDropdown<T> extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 18, color: AppColors.terracottaDark),
+            Icon(icon, size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -141,10 +141,10 @@ class FormDropdown<T> extends StatelessWidget {
               child: DropdownButton<T>(
                 value: value,
                 isExpanded: true,
-                dropdownColor: AppColors.paper,
+                dropdownColor: AppTheme.resolveColor(AppColors.paper),
                 borderRadius: BorderRadius.circular(14),
-                icon: const Icon(Icons.keyboard_arrow_down,
-                    size: 20, color: AppColors.textMuted),
+                icon: Icon(Icons.keyboard_arrow_down,
+                    size: 20, color: AppTheme.resolveColor(AppColors.textMuted)),
                 style: AppTheme.body(12.5),
                 items: [
                   for (final it in items)
@@ -191,7 +191,7 @@ class FormSwitchRow extends StatelessWidget {
               Text(title, style: AppTheme.body(13, weight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(subtitle,
-                  style: AppTheme.body(11, color: AppColors.textMuted)),
+                  style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted))),
             ],
           ),
         ),
@@ -201,8 +201,8 @@ class FormSwitchRow extends StatelessWidget {
           thumbColor: const WidgetStatePropertyAll(Colors.white),
           trackColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? AppColors.terracotta
-                : AppColors.border,
+                ? AppTheme.resolveColor(AppColors.terracotta)
+                : AppTheme.resolveColor(AppColors.border),
           ),
           trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
         ),

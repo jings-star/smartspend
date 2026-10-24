@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/budget.dart';
-import '../models/recurring_transaction.dart' show expenseCategories;
+import 'category_store.dart';
 
 /// Holds the budgets and notifies listeners on every change.
 ///
@@ -16,13 +16,13 @@ class BudgetStore extends ChangeNotifier {
   // TODO: start with an empty list once real data is connected.
   final List<Budget> _items = [
     const Budget(
-        id: 'b1', category: 'Food & Drink', amount: 600, spent: 410.20),
+        id: 'b1', category: 'Food', amount: 600, spent: 410.20),
     const Budget(id: 'b2', category: 'Transport', amount: 250, spent: 238.50),
     const Budget(id: 'b3', category: 'Shopping', amount: 300, spent: 364.90),
     const Budget(
         id: 'b4', category: 'Entertainment', amount: 150, spent: 71.90),
     const Budget(
-        id: 'b5', category: 'Bills & Utilities', amount: 1150, spent: 528.90),
+        id: 'b5', category: 'Bills', amount: 1150, spent: 528.90),
   ];
 
   List<Budget> get items => List.unmodifiable(_items);
@@ -31,9 +31,16 @@ class BudgetStore extends ChangeNotifier {
 
   /// Categories that don't have a budget yet. Pass [keep] to also include the
   /// category of the budget being edited.
-  List<String> availableCategories({String? keep}) => expenseCategories
-      .where((c) => c == keep || !_items.any((b) => b.category == c))
-      .toList();
+  /// The list comes from the Category page (CategoryStore).
+  List<String> availableCategories({String? keep}) {
+    final names = CategoryStore.instance.names(true);
+    return [
+      // A budget whose category was later deleted can still be edited.
+      if (keep != null && !names.contains(keep)) keep,
+      for (final c in names)
+        if (c == keep || !_items.any((b) => b.category == c)) c,
+    ];
+  }
 
   void add(Budget b) {
     _items.add(b);

@@ -15,7 +15,7 @@ Future<void> showBudgetAssistantSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.background,
+    backgroundColor: AppTheme.resolveColor(AppColors.background),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -117,7 +117,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
         child: Column(
           children: [
             _header(context),
-            const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
             Expanded(
               child: ListView(
                 controller: _scroll,
@@ -143,7 +143,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
             _inputBar(),
           ],
         ),
@@ -160,7 +160,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
             width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.border,
+              color: AppTheme.resolveColor(AppColors.border),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -171,11 +171,11 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.terracottaTint,
+                  color: AppTheme.resolveColor(AppColors.terracottaTint),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.auto_awesome,
-                    size: 18, color: AppColors.terracottaDark),
+                child: Icon(Icons.auto_awesome,
+                    size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -190,7 +190,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                           : 'SMART TIPS · OFFLINE MODE',
                       style: AppTheme.body(9.5,
                           weight: FontWeight.w700,
-                          color: AppColors.textMuted),
+                          color: AppTheme.resolveColor(AppColors.textMuted)),
                     ),
                   ],
                 ),
@@ -201,12 +201,12 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: AppColors.paper,
+                    color: AppTheme.resolveColor(AppColors.paper),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                   ),
-                  child: const Icon(Icons.close,
-                      size: 16, color: AppColors.text),
+                  child: Icon(Icons.close,
+                      size: 16, color: AppTheme.resolveColor(AppColors.text)),
                 ),
               ),
             ],
@@ -224,9 +224,9 @@ class _AssistantSheetState extends State<_AssistantSheet> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
           decoration: BoxDecoration(
-            color: AppColors.paper,
+            color: AppTheme.resolveColor(AppColors.paper),
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
           ),
           child: Row(
             children: [
@@ -238,12 +238,12 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                   maxLines: 3,
                   textInputAction: TextInputAction.send,
                   onSubmitted: _send,
-                  cursorColor: AppColors.terracotta,
+                  cursorColor: AppTheme.resolveColor(AppColors.terracotta),
                   style: AppTheme.body(13),
                   decoration: InputDecoration(
                     hintText: 'Ask about your budget...',
                     hintStyle:
-                        AppTheme.body(13, color: AppColors.textFaint),
+                        AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textFaint)),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding:
@@ -258,8 +258,8 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                   height: 38,
                   decoration: BoxDecoration(
                     color: _loading
-                        ? AppColors.terracotta.withValues(alpha: 0.5)
-                        : AppColors.terracotta,
+                        ? AppTheme.resolveColor(AppColors.terracotta).withValues(alpha: 0.5)
+                        : AppTheme.resolveColor(AppColors.terracotta),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.send_rounded,
@@ -282,12 +282,12 @@ class _AssistantAvatar extends StatelessWidget {
     return Container(
       width: 24,
       height: 24,
-      decoration: const BoxDecoration(
-        color: AppColors.terracottaTint,
+      decoration: BoxDecoration(
+        color: AppTheme.resolveColor(AppColors.terracottaTint),
         shape: BoxShape.circle,
       ),
-      child: const Icon(Icons.auto_awesome,
-          size: 12, color: AppColors.terracottaDark),
+      child: Icon(Icons.auto_awesome,
+          size: 12, color: AppTheme.resolveColor(AppColors.terracottaDark)),
     );
   }
 }
@@ -308,8 +308,8 @@ class _Bubble extends StatelessWidget {
           child: Container(
             constraints: BoxConstraints(maxWidth: maxWidth),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: const BoxDecoration(
-              color: AppColors.terracotta,
+            decoration: BoxDecoration(
+              color: AppTheme.resolveColor(AppColors.terracotta),
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(18),
                 topRight: Radius.circular(18),
@@ -337,20 +337,20 @@ class _Bubble extends StatelessWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: AppColors.paper,
+                color: AppTheme.resolveColor(AppColors.paper),
                 borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(18),
                   topRight: Radius.circular(18),
                   bottomLeft: Radius.circular(4),
                   bottomRight: Radius.circular(18),
                 ),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
               ),
               child: SelectableText(
                 turn.text,
                 style: AppTheme.body(
                   12.5,
-                  color: turn.isError ? AppColors.coral : AppColors.text,
+                  color: turn.isError ? AppTheme.resolveColor(AppColors.coral) : AppTheme.resolveColor(AppColors.text),
                 ),
               ),
             ),
@@ -375,24 +375,24 @@ class _TypingBubble extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.paper,
+              color: AppTheme.resolveColor(AppColors.paper),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.terracotta,
+                    color: AppTheme.resolveColor(AppColors.terracotta),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text('Thinking...',
-                    style: AppTheme.body(12, color: AppColors.textMuted)),
+                    style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted))),
               ],
             ),
           ),
@@ -414,14 +414,14 @@ class _SuggestionChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(
           label,
           style: AppTheme.body(11.5,
-              weight: FontWeight.w600, color: AppColors.terracottaDark),
+              weight: FontWeight.w600, color: AppTheme.resolveColor(AppColors.terracottaDark)),
         ),
       ),
     );

@@ -9,7 +9,7 @@ enum AddMode { quick, full, scan }
 Future<AddMode?> showAddTransactionSheet(BuildContext context) {
   return showModalBottomSheet<AddMode>(
     context: context,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     barrierColor: Colors.black45,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -33,7 +33,7 @@ class _AddTransactionSheet extends StatelessWidget {
               width: 38,
               height: 4,
               decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: AppTheme.resolveColor(AppColors.border),
                   borderRadius: BorderRadius.circular(4)),
             ),
             const SizedBox(height: 18),
@@ -46,10 +46,10 @@ class _AddTransactionSheet extends StatelessWidget {
                   child: Container(
                     width: 30,
                     height: 30,
-                    decoration: const BoxDecoration(
-                        color: AppColors.backgroundDeep, shape: BoxShape.circle),
-                    child: const Icon(Icons.close,
-                        size: 15, color: AppColors.textMuted),
+                    decoration: BoxDecoration(
+                        color: AppTheme.resolveColor(AppColors.backgroundDeep), shape: BoxShape.circle),
+                    child: Icon(Icons.close,
+                        size: 15, color: AppTheme.resolveColor(AppColors.textMuted)),
                   ),
                 ),
               ],
@@ -57,7 +57,7 @@ class _AddTransactionSheet extends StatelessWidget {
             const SizedBox(height: 16),
             _OptionCard(
               icon: Icons.bolt,
-              iconBg: AppColors.terracotta,
+              iconBg: AppTheme.resolveColor(AppColors.terracotta),
               iconColor: Colors.white,
               title: 'Quick add',
               subtitle: 'Add with enter name & price',
@@ -67,8 +67,8 @@ class _AddTransactionSheet extends StatelessWidget {
             const SizedBox(height: 12),
             _OptionCard(
               icon: Icons.edit_note,
-              iconBg: AppColors.sageTint,
-              iconColor: AppColors.sage,
+              iconBg: AppTheme.resolveColor(AppColors.sageTint),
+              iconColor: AppTheme.resolveColor(AppColors.sage),
               title: 'Full entry',
               subtitle: 'Enter all fields',
               onTap: () => Navigator.pop(context, AddMode.full),
@@ -76,8 +76,8 @@ class _AddTransactionSheet extends StatelessWidget {
             const SizedBox(height: 12),
             _OptionCard(
               icon: Icons.photo_camera_outlined,
-              iconBg: AppColors.goldTint,
-              iconColor: AppColors.gold,
+              iconBg: AppTheme.resolveColor(AppColors.goldTint),
+              iconColor: AppTheme.resolveColor(AppColors.gold),
               title: 'Scan receipt',
               subtitle: 'Snap & fill',
               onTap: () => Navigator.pop(context, AddMode.scan),
@@ -111,7 +111,7 @@ class _OptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: highlighted ? AppColors.terracottaTint : AppColors.paper,
+      color: highlighted ? AppTheme.resolveColor(AppColors.terracottaTint) : AppTheme.resolveColor(AppColors.paper),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -122,7 +122,7 @@ class _OptionCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
                 color:
-                    highlighted ? AppColors.terracotta : AppColors.border),
+                    highlighted ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border)),
           ),
           child: Row(
             children: [
@@ -142,12 +142,12 @@ class _OptionCard extends StatelessWidget {
                         style: AppTheme.body(14, weight: FontWeight.w700)),
                     const SizedBox(height: 2),
                     Text(subtitle,
-                        style: AppTheme.body(11, color: AppColors.textMuted)),
+                        style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted))),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right,
-                  size: 20, color: AppColors.textFaint),
+              Icon(Icons.chevron_right,
+                  size: 20, color: AppTheme.resolveColor(AppColors.textFaint)),
             ],
           ),
         ),

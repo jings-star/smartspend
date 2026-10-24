@@ -39,7 +39,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: _store,
@@ -60,10 +60,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     const Spacer(),
                     GestureDetector(
                       onTap: _store.markAllRead,
-                      child: const Tooltip(
+                      child: Tooltip(
                         message: 'Mark all as read',
                         child: Icon(Icons.done_all,
-                            size: 20, color: AppColors.terracottaDark),
+                            size: 20, color: AppTheme.resolveColor(AppColors.terracottaDark)),
                       ),
                     ),
                   ]),
@@ -100,9 +100,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 3,
         type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.background,
-        selectedItemColor: AppColors.terracotta,
-        unselectedItemColor: AppColors.textFaint,
+        backgroundColor: AppTheme.resolveColor(AppColors.background),
+        selectedItemColor: AppTheme.resolveColor(AppColors.terracotta),
+        unselectedItemColor: AppTheme.resolveColor(AppColors.textFaint),
         selectedFontSize: 11,
         unselectedFontSize: 11,
         elevation: 0,
@@ -151,15 +151,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 18),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppColors.terracotta : Colors.white,
+          color: selected ? AppTheme.resolveColor(AppColors.terracotta) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: selected ? AppColors.terracotta : AppColors.border),
+              color: selected ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(f.label,
             style: AppTheme.body(12,
                 weight: FontWeight.w800,
-                color: selected ? Colors.white : AppColors.text)),
+                color: selected ? Colors.white : AppTheme.resolveColor(AppColors.text))),
       ),
     );
   }
@@ -172,14 +172,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         children: [
           Text(title,
               style: AppTheme.body(11,
-                  weight: FontWeight.w800, color: AppColors.textMuted)),
+                  weight: FontWeight.w800, color: AppTheme.resolveColor(AppColors.textMuted))),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
             ),
             child: Column(children: [
               for (final n in items)

@@ -66,7 +66,7 @@ class PaymentMethodDetailScreen extends StatelessWidget {
                 _WeekChart(
                   transactions: transactions,
                   barColor:
-                      method.isIncome ? AppColors.sage : AppColors.terracotta,
+                      method.isIncome ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.terracotta),
                 ),
                 const SizedBox(height: 22),
                 Text(
@@ -120,14 +120,14 @@ class _Header extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.paper,
+                  color: AppTheme.resolveColor(AppColors.paper),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.edit_outlined,
                   size: 18,
-                  color: AppColors.terracottaDark,
+                  color: AppTheme.resolveColor(AppColors.terracottaDark),
                 ),
               ),
             ),
@@ -142,9 +142,9 @@ class _Header extends StatelessWidget {
 
 BoxDecoration _cardDecoration() {
   return BoxDecoration(
-    color: AppColors.paper,
+    color: AppTheme.resolveColor(AppColors.paper),
     borderRadius: BorderRadius.circular(22),
-    border: Border.all(color: AppColors.border),
+    border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
   );
 }
 
@@ -184,7 +184,7 @@ class _SummaryCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '$n transaction${n == 1 ? '' : 's'} this month',
-                  style: AppTheme.body(12, color: AppColors.textMuted),
+                  style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
                 ),
               ],
             ),
@@ -193,7 +193,7 @@ class _SummaryCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.terracottaTint,
+                color: AppTheme.resolveColor(AppColors.terracottaTint),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -201,7 +201,7 @@ class _SummaryCard extends StatelessWidget {
                 style: AppTheme.body(
                   10.5,
                   weight: FontWeight.w700,
-                  color: AppColors.terracottaDark,
+                  color: AppTheme.resolveColor(AppColors.terracottaDark),
                 ),
               ),
             ),
@@ -223,7 +223,7 @@ class _LimitCard extends StatelessWidget {
     final usage = method.limitUsage ?? 0;
     final limit = method.monthlyLimit ?? 0;
     final warn = usage >= 0.8; // near or over the limit
-    final color = warn ? AppColors.coral : AppColors.sage;
+    final color = warn ? AppTheme.resolveColor(AppColors.coral) : AppTheme.resolveColor(AppColors.sage);
 
     final status = method.isOverLimit
         ? 'Over limit by ${FormatUtils.rm(method.totalAmount - limit)}'
@@ -246,7 +246,7 @@ class _LimitCard extends StatelessWidget {
               ),
               Text(
                 '${(usage * 100).round()}% used',
-                style: AppTheme.body(12, color: AppColors.textMuted),
+                style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
               ),
             ],
           ),
@@ -258,7 +258,7 @@ class _LimitCard extends StatelessWidget {
             style: AppTheme.body(
               12.5,
               weight: FontWeight.w600,
-              color: warn ? AppColors.coral : AppColors.textMuted,
+              color: warn ? AppTheme.resolveColor(AppColors.coral) : AppTheme.resolveColor(AppColors.textMuted),
             ),
           ),
         ],
@@ -318,7 +318,7 @@ class _WeekChart extends StatelessWidget {
                               .clamp(6.0, _maxBarHeight)
                           : 4,
                       decoration: BoxDecoration(
-                        color: totals[i] > 0 ? barColor : AppColors.border,
+                        color: totals[i] > 0 ? barColor : AppTheme.resolveColor(AppColors.border),
                         borderRadius: BorderRadius.circular(6),
                       ),
                     ),
@@ -331,8 +331,8 @@ class _WeekChart extends StatelessWidget {
                             ? FontWeight.w800
                             : FontWeight.w600,
                         color: i == days.length - 1
-                            ? AppColors.terracottaDark
-                            : AppColors.textMuted,
+                            ? AppTheme.resolveColor(AppColors.terracottaDark)
+                            : AppTheme.resolveColor(AppColors.textMuted),
                       ),
                     ),
                   ],
@@ -360,7 +360,7 @@ class _TransactionList extends StatelessWidget {
         decoration: _cardDecoration(),
         child: Text(
           'No transactions yet.',
-          style: AppTheme.body(13, color: AppColors.textMuted),
+          style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
         ),
       );
     }
@@ -371,12 +371,12 @@ class _TransactionList extends StatelessWidget {
         children: [
           for (var i = 0; i < transactions.length; i++) ...[
             if (i > 0)
-              const Divider(
+              Divider(
                 height: 1,
                 thickness: 1,
                 indent: 16,
                 endIndent: 16,
-                color: AppColors.border,
+                color: AppTheme.resolveColor(AppColors.border),
               ),
             _TransactionRow(transaction: transactions[i]),
           ],
@@ -410,7 +410,7 @@ class _TransactionRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   FormatUtils.dayLabel(transaction.date),
-                  style: AppTheme.body(11.5, color: AppColors.textMuted),
+                  style: AppTheme.body(11.5, color: AppTheme.resolveColor(AppColors.textMuted)),
                 ),
               ],
             ),
@@ -420,7 +420,7 @@ class _TransactionRow extends StatelessWidget {
             style: AppTheme.body(
               13,
               weight: FontWeight.w700,
-              color: transaction.isIncome ? AppColors.sage : AppColors.coral,
+              color: transaction.isIncome ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.coral),
             ),
           ),
         ],

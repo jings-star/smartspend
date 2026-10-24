@@ -24,7 +24,7 @@ Future<SplitLine?> showSplitSheet(BuildContext context, {SplitLine? initial}) {
   return showModalBottomSheet<SplitLine>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (_) => _SplitSheet(initial: initial),
@@ -87,7 +87,7 @@ class _SplitSheetState extends State<_SplitSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.gold.withOpacity(0.5),
+                    color: AppTheme.resolveColor(AppColors.gold).withOpacity(0.5),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -117,7 +117,7 @@ class _SplitSheetState extends State<_SplitSheet> {
                     contentPadding: const EdgeInsets.only(top: 6),
                     hintText: 'e.g. Snacks',
                     hintStyle: AppTheme.body(14,
-                        weight: FontWeight.w500, color: AppColors.textFaint),
+                        weight: FontWeight.w500, color: AppTheme.resolveColor(AppColors.textFaint)),
                   ),
                 ),
               ),
@@ -127,7 +127,7 @@ class _SplitSheetState extends State<_SplitSheet> {
                 child: Row(children: [
                   Text('RM',
                       style: AppTheme.body(14,
-                          weight: FontWeight.w600, color: AppColors.textMuted)),
+                          weight: FontWeight.w600, color: AppTheme.resolveColor(AppColors.textMuted))),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
@@ -143,7 +143,7 @@ class _SplitSheetState extends State<_SplitSheet> {
                         hintText: '0.00',
                         hintStyle: AppTheme.body(14,
                             weight: FontWeight.w600,
-                            color: AppColors.textFaint),
+                            color: AppTheme.resolveColor(AppColors.textFaint)),
                       ),
                     ),
                   ),
@@ -154,7 +154,7 @@ class _SplitSheetState extends State<_SplitSheet> {
                 Text(_error!,
                     style: AppTheme.body(12,
                         weight: FontWeight.w600,
-                        color: AppColors.terracottaDark)),
+                        color: AppTheme.resolveColor(AppColors.terracottaDark))),
               ],
               const SizedBox(height: 18),
               Row(children: [
@@ -164,13 +164,13 @@ class _SplitSheetState extends State<_SplitSheet> {
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(24)),
                       ),
                       child: Text('Cancel',
                           style: AppTheme.body(13,
-                              weight: FontWeight.w700, color: AppColors.text)),
+                              weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.text))),
                     ),
                   ),
                 ),
@@ -181,7 +181,7 @@ class _SplitSheetState extends State<_SplitSheet> {
                     child: ElevatedButton(
                       onPressed: _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.sage,
+                        backgroundColor: AppTheme.resolveColor(AppColors.sage),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -210,10 +210,10 @@ class _SplitSheetState extends State<_SplitSheet> {
         height: 46,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? AppColors.terracotta : AppColors.border,
+            color: selected ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border),
             width: selected ? 1.6 : 1,
           ),
         ),
@@ -227,16 +227,16 @@ class _SplitSheetState extends State<_SplitSheet> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
               style: AppTheme.body(10,
-                  weight: FontWeight.w700, color: AppColors.textFaint)),
+                  weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.textFaint))),
           child,
         ],
       ),

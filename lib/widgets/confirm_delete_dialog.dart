@@ -21,7 +21,7 @@ Future<bool> showConfirmDeleteDialog(
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => Dialog(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       insetPadding: const EdgeInsets.symmetric(horizontal: 32),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       child: Padding(
@@ -32,12 +32,12 @@ Future<bool> showConfirmDeleteDialog(
             Container(
               width: 46,
               height: 46,
-              decoration: const BoxDecoration(
-                color: AppColors.coralTint,
+              decoration: BoxDecoration(
+                color: AppTheme.resolveColor(AppColors.coralTint),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.delete_outline,
-                  size: 20, color: AppColors.coral),
+              child: Icon(Icons.delete_outline,
+                  size: 20, color: AppTheme.resolveColor(AppColors.coral)),
             ),
             const SizedBox(height: 14),
             Text(title,
@@ -45,15 +45,15 @@ Future<bool> showConfirmDeleteDialog(
             const SizedBox(height: 8),
             Text(message,
                 textAlign: TextAlign.center,
-                style: AppTheme.body(11.5, color: AppColors.textMuted)),
+                style: AppTheme.body(11.5, color: AppTheme.resolveColor(AppColors.textMuted))),
             const SizedBox(height: 20),
             Row(
               children: [
                 Expanded(
                   child: OutlineActionButton(
                     label: 'Cancel',
-                    borderColor: AppColors.border,
-                    textColor: AppColors.text,
+                    borderColor: AppTheme.resolveColor(AppColors.border),
+                    textColor: AppTheme.resolveColor(AppColors.text),
                     onPressed: () => Navigator.pop(ctx, false),
                   ),
                 ),
@@ -61,7 +61,7 @@ Future<bool> showConfirmDeleteDialog(
                 Expanded(
                   child: PrimaryButton(
                     label: 'Delete',
-                    color: AppColors.coral,
+                    color: AppTheme.resolveColor(AppColors.coral),
                     onPressed: () => Navigator.pop(ctx, true),
                   ),
                 ),

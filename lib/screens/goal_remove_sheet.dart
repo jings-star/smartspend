@@ -7,7 +7,7 @@ import '../theme/app_theme.dart';
 Future<bool> showGoalRemoveSheet(BuildContext context, SavingsGoal goal) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => SafeArea(
@@ -20,7 +20,7 @@ Future<bool> showGoalRemoveSheet(BuildContext context, SavingsGoal goal) async {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.border,
+                color: AppTheme.resolveColor(AppColors.border),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -30,7 +30,7 @@ Future<bool> showGoalRemoveSheet(BuildContext context, SavingsGoal goal) async {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: AppColors.coral.withOpacity(0.18),
+                color: AppTheme.resolveColor(AppColors.coral).withOpacity(0.18),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.delete_outline,
@@ -43,7 +43,7 @@ Future<bool> showGoalRemoveSheet(BuildContext context, SavingsGoal goal) async {
               'This will permanently delete "${goal.name}" and its saved '
               'progress of ${fmtRm(goal.saved)}. This cannot be undone.',
               textAlign: TextAlign.center,
-              style: AppTheme.body(12, color: AppColors.textMuted),
+              style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
             const SizedBox(height: 22),
             Row(children: [
@@ -53,13 +53,13 @@ Future<bool> showGoalRemoveSheet(BuildContext context, SavingsGoal goal) async {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(ctx, false),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.border),
+                      side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
                     child: Text('Cancel',
                         style: AppTheme.body(13,
-                            weight: FontWeight.w700, color: AppColors.text)),
+                            weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.text))),
                   ),
                 ),
               ),

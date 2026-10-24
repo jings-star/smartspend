@@ -41,7 +41,7 @@ class _UserRoleDialogState extends State<_UserRoleDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Padding(
@@ -62,12 +62,12 @@ class _UserRoleDialogState extends State<_UserRoleDialog> {
                     child: Container(
                       width: 32,
                       height: 32,
-                      decoration: const BoxDecoration(
-                        color: AppColors.backgroundDeep,
+                      decoration: BoxDecoration(
+                        color: AppTheme.resolveColor(AppColors.backgroundDeep),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.close,
-                          size: 16, color: AppColors.textMuted),
+                      child: Icon(Icons.close,
+                          size: 16, color: AppTheme.resolveColor(AppColors.textMuted)),
                     ),
                   ),
                 ],
@@ -85,7 +85,7 @@ class _UserRoleDialogState extends State<_UserRoleDialog> {
             const SizedBox(height: 2),
             PrimaryButton(
               label: 'Confirm',
-              color: AppColors.sage,
+              color: AppTheme.resolveColor(AppColors.sage),
               onPressed: () => Navigator.pop(context, _picked),
             ),
           ],
@@ -111,15 +111,15 @@ class _RoleCard extends StatelessWidget {
         height: 62,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: BoxDecoration(
-          color: selected ? AppColors.sageTint : AppColors.paper,
+          color: selected ? AppTheme.resolveColor(AppColors.sageTint) : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? AppColors.sage : AppColors.border,
+            color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.border),
           ),
         ),
         child: Row(
           children: [
-            Icon(role.icon, size: 20, color: AppColors.terracottaDark),
+            Icon(role.icon, size: 20, color: AppTheme.resolveColor(AppColors.terracottaDark)),
             const SizedBox(width: 18),
             Expanded(
               child: Text(role.name,
@@ -132,7 +132,7 @@ class _RoleCard extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: selected ? AppColors.sage : AppColors.textFaint,
+                  color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.textFaint),
                   width: 1.5,
                 ),
               ),
@@ -140,8 +140,8 @@ class _RoleCard extends StatelessWidget {
                   ? Container(
                       width: 10,
                       height: 10,
-                      decoration: const BoxDecoration(
-                        color: AppColors.sage,
+                      decoration: BoxDecoration(
+                        color: AppTheme.resolveColor(AppColors.sage),
                         shape: BoxShape.circle,
                       ),
                     )

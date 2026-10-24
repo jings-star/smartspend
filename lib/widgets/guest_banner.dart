@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../screens/login_screen.dart';
 import '../services/app_entry_preferences.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// Shows only for guests. Put it at the top of Home or Profile.
 class GuestBanner extends StatelessWidget {
@@ -18,12 +19,12 @@ class GuestBanner extends StatelessWidget {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.terracotta.withOpacity(0.12),
+        color: AppTheme.resolveColor(AppColors.terracotta).withOpacity(0.12),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, color: AppColors.terracotta),
+          Icon(Icons.info_outline, color: AppTheme.resolveColor(AppColors.terracotta)),
           const SizedBox(width: 12),
           const Expanded(
             child: Text(

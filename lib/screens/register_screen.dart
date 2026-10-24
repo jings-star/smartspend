@@ -103,7 +103,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Text(
                         'Get started with your free SmartSpend account.',
                         textAlign: TextAlign.center,
-                        style: AppTheme.body(13, color: AppColors.textMuted),
+                        style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
                       ),
                       const SizedBox(height: 28),
                       AppTextField(

@@ -35,9 +35,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.terracotta,
+        backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
         foregroundColor: Colors.white,
         elevation: 4,
         shape: const CircleBorder(),
@@ -125,15 +125,15 @@ class _TopBar extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: searching
-                      ? AppColors.terracottaTint
-                      : AppColors.paper,
+                      ? AppTheme.resolveColor(AppColors.terracottaTint)
+                      : AppTheme.resolveColor(AppColors.paper),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                 ),
                 child: Icon(
                   searching ? Icons.close : Icons.search,
                   size: 19,
-                  color: AppColors.text,
+                  color: AppTheme.resolveColor(AppColors.text),
                 ),
               ),
             ),
@@ -158,19 +158,19 @@ class _SearchField extends StatelessWidget {
     return TextField(
       controller: controller,
       autofocus: true,
-      cursorColor: AppColors.terracotta,
+      cursorColor: AppTheme.resolveColor(AppColors.terracotta),
       style: AppTheme.body(13),
       decoration: InputDecoration(
         hintText: 'Search by name or category...',
-        hintStyle: AppTheme.body(13, color: AppColors.textFaint),
+        hintStyle: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textFaint)),
         filled: true,
-        fillColor: AppColors.paper,
-        prefixIcon: const Icon(Icons.search,
-            size: 18, color: AppColors.terracottaDark),
+        fillColor: AppTheme.resolveColor(AppColors.paper),
+        prefixIcon: Icon(Icons.search,
+            size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        border: _b(AppColors.border),
-        enabledBorder: _b(AppColors.border),
-        focusedBorder: _b(AppColors.terracotta),
+        border: _b(AppTheme.resolveColor(AppColors.border)),
+        enabledBorder: _b(AppTheme.resolveColor(AppColors.border)),
+        focusedBorder: _b(AppTheme.resolveColor(AppColors.terracotta)),
       ),
     );
   }
@@ -200,11 +200,11 @@ class _SummaryCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.terracotta, AppColors.terracottaDark],
+            colors: [AppTheme.resolveColor(AppColors.terracotta), AppTheme.resolveColor(AppColors.terracottaDark)],
           ),
         ),
         child: Stack(
@@ -295,21 +295,21 @@ class _Section extends StatelessWidget {
             child: Text(
               title,
               style: AppTheme.body(10.5,
-                  weight: FontWeight.w700, color: AppColors.textMuted),
+                  weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
           ),
           Container(
             decoration: BoxDecoration(
-              color: AppColors.paper,
+              color: AppTheme.resolveColor(AppColors.paper),
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
             ),
             child: Column(
               children: [
                 for (int i = 0; i < items.length; i++) ...[
                   _TxRow(item: items[i]),
                   if (i != items.length - 1)
-                    const Divider(height: 1, color: AppColors.border),
+                    Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
                 ],
               ],
             ),
@@ -358,7 +358,7 @@ class _TxRow extends StatelessWidget {
                   Text(
                     '${item.category} • ${item.frequency.label}\nNext ${shortDate(item.nextDue)}',
                     style: AppTheme.body(10.5,
-                        color: AppColors.textMuted, weight: FontWeight.w600),
+                        color: AppTheme.resolveColor(AppColors.textMuted), weight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -372,7 +372,7 @@ class _TxRow extends StatelessWidget {
                   style: AppTheme.body(
                     13,
                     weight: FontWeight.w800,
-                    color: isIncome ? AppColors.sage : AppColors.text,
+                    color: isIncome ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.text),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -395,7 +395,7 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: active ? AppColors.sageTint : AppColors.goldTint,
+        color: active ? AppTheme.resolveColor(AppColors.sageTint) : AppTheme.resolveColor(AppColors.goldTint),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -403,7 +403,7 @@ class _StatusChip extends StatelessWidget {
         style: AppTheme.body(
           9,
           weight: FontWeight.w800,
-          color: active ? AppColors.sage : AppColors.gold,
+          color: active ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.gold),
         ),
       ),
     );
@@ -425,18 +425,18 @@ class _EmptyState extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: AppColors.terracottaTint,
+              color: AppTheme.resolveColor(AppColors.terracottaTint),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Icon(Icons.event_repeat_outlined,
-                color: AppColors.terracottaDark),
+            child: Icon(Icons.event_repeat_outlined,
+                color: AppTheme.resolveColor(AppColors.terracottaDark)),
           ),
           const SizedBox(height: 14),
           Text(title, style: AppTheme.heading(16)),
           const SizedBox(height: 6),
           Text(message,
               textAlign: TextAlign.center,
-              style: AppTheme.body(12, color: AppColors.textMuted)),
+              style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted))),
         ],
       ),
     );

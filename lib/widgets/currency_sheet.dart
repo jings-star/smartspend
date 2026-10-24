@@ -14,7 +14,7 @@ Future<String?> showCurrencySheet(
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -74,7 +74,7 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                     width: 44,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.backgroundDeep,
+                      color: AppTheme.resolveColor(AppColors.backgroundDeep),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -96,12 +96,12 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                       child: Container(
                         width: 40,
                         height: 40,
-                        decoration: const BoxDecoration(
-                          color: AppColors.backgroundDeep,
+                        decoration: BoxDecoration(
+                          color: AppTheme.resolveColor(AppColors.backgroundDeep),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.close,
-                            size: 18, color: AppColors.textMuted),
+                        child: Icon(Icons.close,
+                            size: 18, color: AppTheme.resolveColor(AppColors.textMuted)),
                       ),
                     ),
                   ],
@@ -109,7 +109,7 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                 const SizedBox(height: 6),
                 Text(
                   'Amounts across SmartSpend display in this currency.',
-                  style: AppTheme.body(12.5, color: AppColors.textMuted),
+                  style: AppTheme.body(12.5, color: AppTheme.resolveColor(AppColors.textMuted)),
                 ),
                 const SizedBox(height: 14),
 
@@ -118,20 +118,20 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                   height: 50,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.paper,
+                    color: AppTheme.resolveColor(AppColors.paper),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                   ),
                   child: TextField(
                     controller: _search,
                     onChanged: (v) => setState(() => _query = v),
-                    cursorColor: AppColors.terracotta,
+                    cursorColor: AppTheme.resolveColor(AppColors.terracotta),
                     style: AppTheme.body(13, weight: FontWeight.w700),
                     decoration: InputDecoration(
                       border: InputBorder.none,
                       hintText: 'Search currency...',
                       hintStyle:
-                          AppTheme.body(14, color: AppColors.textFaint),
+                          AppTheme.body(14, color: AppTheme.resolveColor(AppColors.textFaint)),
                     ),
                   ),
                 ),
@@ -141,9 +141,9 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                 Flexible(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.paper,
+                      color: AppTheme.resolveColor(AppColors.paper),
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                     ),
                     child: list.isEmpty
                         ? Padding(
@@ -152,7 +152,7 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                               child: Text(
                                 'No currency found',
                                 style: AppTheme.body(13,
-                                    color: AppColors.textMuted),
+                                    color: AppTheme.resolveColor(AppColors.textMuted)),
                               ),
                             ),
                           )
@@ -162,11 +162,11 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                               shrinkWrap: true,
                               padding: EdgeInsets.zero,
                               itemCount: list.length,
-                              separatorBuilder: (_, __) => const Divider(
+                              separatorBuilder: (_, __) => Divider(
                                 height: 1,
                                 indent: 16,
                                 endIndent: 16,
-                                color: AppColors.border,
+                                color: AppTheme.resolveColor(AppColors.border),
                               ),
                               itemBuilder: (_, i) => _row(list[i]),
                             ),
@@ -177,7 +177,7 @@ class _CurrencySheetState extends State<_CurrencySheet> {
 
                 PrimaryButton(
                   label: 'Confirm',
-                  color: AppColors.sage,
+                  color: AppTheme.resolveColor(AppColors.sage),
                   loading: false,
                   onPressed: () => Navigator.pop(context, _selected),
                 ),
@@ -202,7 +202,7 @@ class _CurrencySheetState extends State<_CurrencySheet> {
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: AppColors.backgroundDeep,
+                color: AppTheme.resolveColor(AppColors.backgroundDeep),
                 borderRadius: BorderRadius.circular(14),
               ),
               alignment: Alignment.center,
@@ -218,7 +218,7 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                   const SizedBox(height: 2),
                   Text(c.code,
                       style:
-                          AppTheme.body(11.5, color: AppColors.textMuted)),
+                          AppTheme.body(11.5, color: AppTheme.resolveColor(AppColors.textMuted))),
                 ],
               ),
             ),
@@ -226,8 +226,8 @@ class _CurrencySheetState extends State<_CurrencySheet> {
               Container(
                 width: 28,
                 height: 28,
-                decoration: const BoxDecoration(
-                  color: AppColors.terracotta,
+                decoration: BoxDecoration(
+                  color: AppTheme.resolveColor(AppColors.terracotta),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check, size: 16, color: Colors.white),

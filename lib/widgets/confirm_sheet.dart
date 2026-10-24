@@ -20,7 +20,7 @@ Future<bool> showConfirmSheet(
 }) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -41,7 +41,7 @@ Future<bool> showConfirmSheet(
             Text(
               message,
               textAlign: TextAlign.center,
-              style: AppTheme.body(12.5, color: AppColors.textMuted),
+              style: AppTheme.body(12.5, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
             const SizedBox(height: 24),
             PrimaryButton(
@@ -52,8 +52,8 @@ Future<bool> showConfirmSheet(
             const SizedBox(height: 10),
             OutlineActionButton(
               label: 'Cancel',
-              borderColor: AppColors.border,
-              textColor: AppColors.text,
+              borderColor: AppTheme.resolveColor(AppColors.border),
+              textColor: AppTheme.resolveColor(AppColors.text),
               onPressed: () => Navigator.pop(context, false),
             ),
           ],

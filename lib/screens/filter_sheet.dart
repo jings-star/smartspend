@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/transaction_item.dart';
 import '../models/tx_filter.dart';
+import '../services/category_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
@@ -82,14 +83,16 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cats = _showAllCategories ? kExpenseCategories : kExpenseCategories.take(4).toList();
+    // The same categories the user sees when adding a transaction.
+    final allCats = CategoryStore.instance.names(true);
+    final cats = _showAllCategories ? allCats : allCats.take(4).toList();
 
     return Container(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      decoration: const BoxDecoration(
-        color: AppColors.paper,
+      decoration: BoxDecoration(
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -102,7 +105,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                 width: 38,
                 height: 4,
                 decoration: BoxDecoration(
-                    color: AppColors.border, borderRadius: BorderRadius.circular(4))),
+                    color: AppTheme.resolveColor(AppColors.border), borderRadius: BorderRadius.circular(4))),
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
@@ -111,41 +114,41 @@ class _FilterSheetState extends State<_FilterSheet> {
                   children: [
                     Row(children: [
                       Text('Filter',
-                          style: AppTheme.heading(20, color: AppColors.text)),
+                          style: AppTheme.heading(20, color: AppTheme.resolveColor(AppColors.text))),
                       const Spacer(),
                       GestureDetector(
                         onTap: _reset,
-                        child: const Text('Reset',
+                        child: Text('Reset',
                             style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.terracotta)),
+                                color: AppTheme.resolveColor(AppColors.terracotta))),
                       ),
                     ]),
                     const _Label('Type'),
                     Row(children: [
-                      _chip('All', _f.type == null, AppColors.sage,
+                      _chip('All', _f.type == null, AppTheme.resolveColor(AppColors.sage),
                           () => setState(() => _f = _f.copyWith(clearType: true)),
                           expand: true),
                       const SizedBox(width: 8),
-                      _chip('Income', _f.type == TxType.income, AppColors.sage,
+                      _chip('Income', _f.type == TxType.income, AppTheme.resolveColor(AppColors.sage),
                           () => setState(() => _f = _f.copyWith(type: TxType.income)),
                           expand: true),
                       const SizedBox(width: 8),
-                      _chip('Expense', _f.type == TxType.expense, AppColors.sage,
+                      _chip('Expense', _f.type == TxType.expense, AppTheme.resolveColor(AppColors.sage),
                           () => setState(() => _f = _f.copyWith(type: TxType.expense)),
                           expand: true),
                     ]),
                     const _Label('Category'),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final c in cats)
-                        _chip('${kCategoryEmoji[c] ?? ''} $c',
-                            _f.categories.contains(c), AppColors.terracotta,
+                        _chip('${CategoryStore.instance.emojiFor(c) ?? ''} $c',
+                            _f.categories.contains(c), AppTheme.resolveColor(AppColors.terracotta),
                             () => _toggle(_f.categories, c,
                                 (s) => setState(() => _f = _f.copyWith(categories: s)))),
-                      if (!_showAllCategories)
-                        _chip('+ ${kExpenseCategories.length - 4} more', false,
-                            AppColors.terracotta,
+                      if (!_showAllCategories && allCats.length > 4)
+                        _chip('+ ${allCats.length - 4} more', false,
+                            AppTheme.resolveColor(AppColors.terracotta),
                             () => setState(() => _showAllCategories = true)),
                     ]),
                     const _Label('Date range'),
@@ -167,7 +170,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     const _Label('Payment method'),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final m in kPaymentMethods)
-                        _chip(m, _f.paymentMethods.contains(m), AppColors.sage,
+                        _chip(m, _f.paymentMethods.contains(m), AppTheme.resolveColor(AppColors.sage),
                             () => _toggle(_f.paymentMethods, m,
                                 (s) => setState(() => _f = _f.copyWith(paymentMethods: s)))),
                     ]),
@@ -176,16 +179,16 @@ class _FilterSheetState extends State<_FilterSheet> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<SortOption>(
                           value: _f.sort,
                           isExpanded: true,
-                          icon: const Icon(Icons.keyboard_arrow_down,
-                              color: AppColors.textMuted),
-                          style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
-                          dropdownColor: AppColors.paper,
+                          icon: Icon(Icons.keyboard_arrow_down,
+                              color: AppTheme.resolveColor(AppColors.textMuted)),
+                          style: TextStyle(fontSize: 14, color: AppTheme.resolveColor(AppColors.textMuted)),
+                          dropdownColor: AppTheme.resolveColor(AppColors.paper),
                           items: [
                             for (final s in SortOption.values)
                               DropdownMenuItem(value: s, child: Text(s.label)),
@@ -204,7 +207,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
               child: PrimaryButton(
                 label: 'Show $_count results',
-                color: AppColors.sage,
+                color: AppTheme.resolveColor(AppColors.sage),
                 onPressed: () => Navigator.pop(context, _f),
               ),
             ),
@@ -224,13 +227,13 @@ class _FilterSheetState extends State<_FilterSheet> {
         decoration: BoxDecoration(
           color: selected ? color : Colors.transparent,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: selected ? color : AppColors.border),
+          border: Border.all(color: selected ? color : AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(label,
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : AppColors.textMuted)),
+                color: selected ? Colors.white : AppTheme.resolveColor(AppColors.textMuted))),
       ),
     );
     return expand ? Expanded(child: child) : child;
@@ -243,18 +246,18 @@ class _FilterSheetState extends State<_FilterSheet> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 10, letterSpacing: .6, color: AppColors.textMuted)),
+              style: TextStyle(
+                  fontSize: 10, letterSpacing: .6, color: AppTheme.resolveColor(AppColors.textMuted))),
           const SizedBox(height: 4),
           Text(value,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.text)),
+                  color: AppTheme.resolveColor(AppColors.text))),
         ]),
       ),
     );
@@ -266,23 +269,23 @@ class _FilterSheetState extends State<_FilterSheet> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label,
-            style: const TextStyle(
-                fontSize: 10, letterSpacing: .6, color: AppColors.textMuted)),
+            style: TextStyle(
+                fontSize: 10, letterSpacing: .6, color: AppTheme.resolveColor(AppColors.textMuted))),
         TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(
-              fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text),
+          style: TextStyle(
+              fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.resolveColor(AppColors.text)),
           decoration: InputDecoration(
             isDense: true,
             border: InputBorder.none,
             contentPadding: const EdgeInsets.only(top: 4),
             hintText: hint,
-            hintStyle: const TextStyle(color: AppColors.textFaint, fontSize: 14),
+            hintStyle: TextStyle(color: AppTheme.resolveColor(AppColors.textFaint), fontSize: 14),
           ),
           onChanged: (v) {
             final n = double.tryParse(v);
@@ -306,9 +309,9 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 10),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppColors.text)),
+                color: AppTheme.resolveColor(AppColors.text))),
       );
 }

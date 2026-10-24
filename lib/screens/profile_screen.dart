@@ -7,11 +7,15 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../services/app_entry_preferences.dart';
+import '../services/currency_data.dart';
+import '../services/financial_profile_store.dart';
 import '../services/guest_mode.dart';
 import '../services/preferences_store.dart';
 import '../services/profile_photo_service.dart';
+import '../services/user_type_profile.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ai_insight_card.dart';
 import '../widgets/guest_banner.dart';
 import '../widgets/logout_sheet.dart';
 import '../widgets/profile_avatar.dart';
@@ -47,6 +51,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadUser();
     _loadStats();
     PreferencesStore.load();
+    // The AI financial profile (label + tips). Safe to call more than once.
+    FinancialProfileStore.start();
     // Rebuild whenever the user logs in or out.
     _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (!mounted) return;
@@ -77,7 +83,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final now = DateTime.now();
     final created = user.metadata.creationTime ?? now;
-    final days = DateTime(now.year, now.month, now.day)
+    final days =
+        DateTime(now.year, now.month, now.day)
             .difference(DateTime(created.year, created.month, created.day))
             .inDays +
         1;
@@ -94,8 +101,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final month = await col
           .where(
             'date',
-            isGreaterThanOrEqualTo:
-                Timestamp.fromDate(DateTime(now.year, now.month)),
+            isGreaterThanOrEqualTo: Timestamp.fromDate(
+              DateTime(now.year, now.month),
+            ),
           )
           .count()
           .get();
@@ -161,7 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -184,13 +192,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               if (_photo != null)
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.delete_outline,
-                    color: AppColors.coral,
+                    color: AppTheme.resolveColor(AppColors.coral),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Remove photo',
-                    style: TextStyle(color: AppColors.coral),
+                    style: TextStyle(
+                      color: AppTheme.resolveColor(AppColors.coral),
+                    ),
                   ),
                   onTap: () => Navigator.pop(ctx, 'remove'),
                 ),
@@ -223,12 +233,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.paper,
+        backgroundColor: AppTheme.resolveColor(AppColors.paper),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text('Log in required', style: AppTheme.heading(20)),
         content: Text(
           'Log in or create an account to use this feature and save your data.',
-          style: AppTheme.body(13, color: AppColors.textMuted),
+          style: AppTheme.body(
+            13,
+            color: AppTheme.resolveColor(AppColors.textMuted),
+          ),
         ),
         actions: [
           TextButton(
@@ -248,7 +261,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: AppTheme.body(
                 13,
                 weight: FontWeight.w700,
-                color: AppColors.terracotta,
+                color: AppTheme.resolveColor(AppColors.terracotta),
               ),
             ),
           ),
@@ -272,6 +285,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await _prepareLoginScreen();
     await FirebaseAuth.instance.signOut();
     PreferencesStore.reset();
+    FinancialProfileStore.reset(); // the next user must not see this label
     // No Navigator here: AuthGate sees that nobody is logged in and shows Login.
   }
 
@@ -283,8 +297,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Asks the user to prove who they are before a sensitive action.
   /// Returns true if re-authentication succeeded.
   Future<bool> _reauthenticate(User user) async {
-    final isPasswordUser =
-        user.providerData.any((p) => p.providerId == 'password');
+    final isPasswordUser = user.providerData.any(
+      (p) => p.providerId == 'password',
+    );
 
     try {
       if (isPasswordUser) {
@@ -292,7 +307,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final password = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.paper,
+            backgroundColor: AppTheme.resolveColor(AppColors.paper),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(22),
             ),
@@ -318,7 +333,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   style: AppTheme.body(
                     13,
                     weight: FontWeight.w700,
-                    color: AppColors.coral,
+                    color: AppTheme.resolveColor(AppColors.coral),
                   ),
                 ),
               ),
@@ -373,6 +388,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await _prepareLoginScreen();
       await user.delete();
       PreferencesStore.reset();
+      FinancialProfileStore.reset();
       // AuthGate shows Login by itself once the account is gone.
     } on FirebaseAuthException catch (e) {
       _snack(e.message ?? 'Could not delete account.');
@@ -385,10 +401,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final guest = _isGuest;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _loadStats,
+          // Pull down to refresh the stats and the AI profile.
+          onRefresh: () async {
+            await _loadStats();
+            await FinancialProfileStore.refresh();
+          },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -409,13 +429,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 logged: _logged,
                 thisMonth: _thisMonth,
               ),
+              // AI tips that match the profile label above. They change when the
+              // user type changes (Student / Working Adult).
+              AnimatedBuilder(
+                animation: FinancialProfileStore.profile,
+                builder: (_, __) {
+                  final p = FinancialProfileStore.profile.value;
+                  if (p == null) return const SizedBox.shrink();
+                  final lines = [
+                    if (p.summary.isNotEmpty) p.summary,
+                    ...p.tips,
+                  ];
+                  if (lines.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: AiInsightCard(insights: lines),
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               _MenuCard(
                 items: [
                   _MenuItem(
                     title: 'Edit profile',
                     icon: Icons.manage_accounts_outlined,
-                    tint: AppColors.terracottaTint,
+                    tint: AppTheme.resolveColor(AppColors.terracottaTint),
                     onTap: () async {
                       if (guest) return _askToLogin();
                       await Navigator.push(
@@ -430,7 +468,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _MenuItem(
                     title: 'Payment Method',
                     icon: Icons.credit_card_outlined,
-                    tint: AppColors.terracottaTint,
+                    tint: AppTheme.resolveColor(AppColors.terracottaTint),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -441,7 +479,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _MenuItem(
                     title: 'Preferences',
                     icon: Icons.pie_chart_outline,
-                    tint: AppColors.sageTint,
+                    tint: AppTheme.resolveColor(AppColors.sageTint),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -452,7 +490,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _MenuItem(
                     title: 'Recurring Transactions',
                     icon: Icons.event_repeat_outlined,
-                    tint: AppColors.goldTint,
+                    tint: AppTheme.resolveColor(AppColors.goldTint),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -463,7 +501,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _MenuItem(
                     title: 'Categories',
                     icon: Icons.sell_outlined,
-                    tint: AppColors.coralTint,
+                    tint: AppTheme.resolveColor(AppColors.coralTint),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const CategoryScreen()),
@@ -476,13 +514,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _PillButton(
                   label: 'Log out',
                   icon: Icons.logout,
-                  color: AppColors.text,
+                  color: AppTheme.resolveColor(AppColors.text),
                   onTap: _logout,
                 ),
                 const SizedBox(height: 12),
                 _PillButton(
                   label: 'Delete account',
-                  color: AppColors.coral,
+                  color: AppTheme.resolveColor(AppColors.coral),
                   onTap: () => _confirmDelete(context),
                 ),
               ],
@@ -497,7 +535,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: AppColors.paper,
+        backgroundColor: AppTheme.resolveColor(AppColors.paper),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         child: Padding(
@@ -510,13 +548,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: AppColors.coralTint,
+                  color: AppTheme.resolveColor(AppColors.coralTint),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.warning_amber_rounded,
                   size: 24,
-                  color: AppColors.terracottaDark,
+                  color: AppTheme.resolveColor(AppColors.terracottaDark),
                 ),
               ),
 
@@ -538,7 +576,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'This permanently removes your account and data. '
                   'This action cannot be undone.',
                   textAlign: TextAlign.center,
-                  style: AppTheme.body(12, color: AppColors.textMuted),
+                  style: AppTheme.body(
+                    12,
+                    color: AppTheme.resolveColor(AppColors.textMuted),
+                  ),
                 ),
               ),
 
@@ -551,8 +592,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(ctx, false),
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: AppColors.paper,
-                    side: const BorderSide(color: AppColors.border),
+                    backgroundColor: AppTheme.resolveColor(AppColors.paper),
+                    side: BorderSide(
+                      color: AppTheme.resolveColor(AppColors.border),
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(25),
                     ),
@@ -562,7 +605,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     style: AppTheme.body(
                       13,
                       weight: FontWeight.w700,
-                      color: AppColors.text,
+                      color: AppTheme.resolveColor(AppColors.text),
                     ),
                   ),
                 ),
@@ -576,7 +619,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 height: 50,
                 child: PrimaryButton(
                   label: 'Delete Account',
-                  color: AppColors.coral,
+                  color: AppTheme.resolveColor(AppColors.coral),
                   onPressed: () => Navigator.pop(ctx, true),
                 ),
               ),
@@ -647,33 +690,99 @@ class _Header extends StatelessWidget {
                 animation: Listenable.merge([
                   PreferencesStore.role,
                   PreferencesStore.currency,
+                  FinancialProfileStore.profile,
+                  FinancialProfileStore.failed,
                 ]),
-                builder: (_, __) => Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _Tag(
-                      PreferencesStore.role.value,
-                      AppColors.terracottaTint,
-                      icon: PreferencesStore.role.value == 'Student'
-                          ? Icons.school_outlined
-                          : Icons.work_outline,
-                    ),
-                    _Tag(PreferencesStore.currency.value, AppColors.sageTint),
-                    // TODO: replace with the AI financial profile result.
-                    const _Tag(
-                      'Balanced Saver',
-                      AppColors.goldTint,
-                      icon: Icons.auto_awesome,
-                    ),
-                  ],
-                ),
+                builder: (_, __) {
+                  final profile = FinancialProfileStore.profile.value;
+                  final label = profile?.label ?? '';
+                  // Waiting for the server (and it has not failed).
+                  final analyzing =
+                      profile == null && !FinancialProfileStore.failed.value;
+                  final gold = AppTheme.resolveColor(AppColors.goldTint);
+
+                  final role = PreferencesStore.role.value;
+                  final currency = PreferencesStore.currency.value;
+
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      // Tap a chip to see what it means.
+                      _Tag(
+                        role,
+                        AppTheme.resolveColor(AppColors.terracottaTint),
+                        icon: role == 'Student'
+                            ? Icons.school_outlined
+                            : Icons.work_outline,
+                      ),
+                      _Tag(currency, AppTheme.resolveColor(AppColors.sageTint)),
+                      // The AI financial profile, judged by the server for the
+                      // user's type (e.g. Balanced Saver, Big Spender).
+                      if (label.isNotEmpty)
+                        _Tag(
+                          label,
+                          gold,
+                          icon: Icons.auto_awesome,
+                          hint: _profileHint(label),
+                        )
+                      else if (analyzing)
+                        _Tag(
+                          'Analyzing…',
+                          gold,
+                          icon: Icons.auto_awesome,
+                          hint:
+                              "We're checking this month's transactions. "
+                              'Your AI financial profile will appear here in a moment.',
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
         ),
       ],
     );
+  }
+
+  /// Short reason for the AI chip. The server's one-line summary already
+  /// says why, e.g. "You save 13% of your income. The target for a working
+  /// adult is 20%."
+  static String _profileHint(String label) {
+    switch (label) {
+      case 'Getting Started':
+        return "You haven't recorded any expenses yet. "
+            'Start tracking your spending to understand your habits.';
+
+      case 'Overspender':
+        return "You're spending more money than you earn. "
+            'Review your expenses to improve your financial health.';
+
+      case 'Debt-Heavy':
+        return 'A large portion of your income goes towards '
+            'loan repayments.';
+
+      case 'Super Saver':
+        return "You're saving much more than your savings target. "
+            'Keep up your excellent saving habits!';
+
+      case 'Balanced Saver':
+        return "You're meeting your savings target and "
+            'maintaining a healthy saving habit.';
+
+      case 'Steady Spender':
+        return "You're making progress with saving, but "
+            'there is still room to improve.';
+
+      case 'Big Spender':
+        return "You're saving less than your target. "
+            'Try reviewing your spending habits.';
+
+      default:
+        return 'Track your income and expenses to build '
+            'better financial habits.';
+    }
   }
 }
 
@@ -682,11 +791,15 @@ class _Tag extends StatelessWidget {
   final Color color;
   final IconData? icon;
   final VoidCallback? onTap;
-  const _Tag(this.label, this.color, {this.icon, this.onTap});
+
+  /// Explanation shown in a tooltip when the chip is tapped.
+  final String? hint;
+
+  const _Tag(this.label, this.color, {this.icon, this.onTap, this.hint});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final chip = GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -698,7 +811,11 @@ class _Tag extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 12, color: AppColors.terracottaDark),
+              Icon(
+                icon,
+                size: 12,
+                color: AppTheme.resolveColor(AppColors.terracottaDark),
+              ),
               const SizedBox(width: 4),
             ],
             Text(label, style: AppTheme.body(11, weight: FontWeight.w700)),
@@ -706,13 +823,52 @@ class _Tag extends StatelessWidget {
         ),
       ),
     );
+
+    if (hint == null) return chip;
+
+    return Tooltip(
+      richMessage: TextSpan(
+        children: [
+          TextSpan(
+            text: '$label\n',
+            style: AppTheme.body(12.5, weight: FontWeight.w800),
+          ),
+          TextSpan(
+            text: hint,
+            style: AppTheme.body(
+              11.5,
+              color: AppTheme.resolveColor(AppColors.textMuted),
+            ),
+          ),
+        ],
+      ),
+      // Open on tap (phones), not only on long-press / mouse hover.
+      triggerMode: TooltipTriggerMode.tap,
+      showDuration: const Duration(seconds: 6),
+      preferBelow: true,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: AppTheme.resolveColor(AppColors.paper),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: chip,
+    );
   }
 }
 
 BoxDecoration _cardDecoration() => BoxDecoration(
-  color: AppColors.paper,
+  color: AppTheme.resolveColor(AppColors.paper),
   borderRadius: BorderRadius.circular(22),
-  border: Border.all(color: AppColors.border),
+  border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
 );
 
 class _StatsCard extends StatelessWidget {
@@ -726,18 +882,28 @@ class _StatsCard extends StatelessWidget {
   Widget _stat(IconData icon, int value, String label) => Expanded(
     child: Column(
       children: [
-        Icon(icon, size: 18, color: AppColors.textMuted),
+        Icon(icon, size: 18, color: AppTheme.resolveColor(AppColors.textMuted)),
         const SizedBox(height: 8),
         Text('$value', style: AppTheme.heading(20)),
         const SizedBox(height: 2),
-        Text(label, style: AppTheme.body(11, color: AppColors.textMuted)),
+        Text(
+          label,
+          style: AppTheme.body(
+            11,
+            color: AppTheme.resolveColor(AppColors.textMuted),
+          ),
+        ),
       ],
     ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final divider = Container(width: 1, height: 46, color: AppColors.border);
+    final divider = Container(
+      width: 1,
+      height: 46,
+      color: AppTheme.resolveColor(AppColors.border),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: _cardDecoration(),
@@ -796,7 +962,7 @@ class _MenuCard extends StatelessWidget {
                       child: Icon(
                         items[i].icon,
                         size: 20,
-                        color: AppColors.text,
+                        color: AppTheme.resolveColor(AppColors.text),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -806,17 +972,20 @@ class _MenuCard extends StatelessWidget {
                         style: AppTheme.body(13.5, weight: FontWeight.w700),
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right,
                       size: 20,
-                      color: AppColors.textFaint,
+                      color: AppTheme.resolveColor(AppColors.textFaint),
                     ),
                   ],
                 ),
               ),
             ),
             if (i != items.length - 1)
-              const Divider(height: 1, color: AppColors.border),
+              Divider(
+                height: 1,
+                color: AppTheme.resolveColor(AppColors.border),
+              ),
           ],
         ],
       ),
@@ -844,8 +1013,8 @@ class _PillButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.paper,
-          side: const BorderSide(color: AppColors.border),
+          backgroundColor: AppTheme.resolveColor(AppColors.paper),
+          side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
           shape: const StadiumBorder(),
         ),
         child: Row(

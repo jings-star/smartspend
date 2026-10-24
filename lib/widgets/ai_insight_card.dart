@@ -15,9 +15,9 @@ class AiInsightCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.goldTint,
+        color: AppTheme.resolveColor(AppColors.goldTint),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.gold).withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -26,13 +26,13 @@ class AiInsightCard extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.paper,
+              color: AppTheme.resolveColor(AppColors.paper),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.auto_awesome,
               size: 18,
-              color: AppColors.gold,
+              color: AppTheme.resolveColor(AppColors.gold),
             ),
           ),
           const SizedBox(width: 12),
@@ -45,7 +45,7 @@ class AiInsightCard extends StatelessWidget {
                   style: AppTheme.body(
                     11,
                     weight: FontWeight.w800,
-                    color: AppColors.textMuted,
+                    color: AppTheme.resolveColor(AppColors.textMuted),
                   ).copyWith(letterSpacing: 0.6),
                 ),
                 const SizedBox(height: 6),

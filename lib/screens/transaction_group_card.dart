@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/transaction_item.dart';
 import '../services/currency_data.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -43,38 +44,38 @@ class TransactionWeekCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           Container(
-            color: AppColors.backgroundDeep,
+            color: AppTheme.resolveColor(AppColors.backgroundDeep),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
-                const Icon(Icons.date_range_outlined,
-                    size: 14, color: AppColors.textMuted),
+                Icon(Icons.date_range_outlined,
+                    size: 14, color: AppTheme.resolveColor(AppColors.textMuted)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'WEEK OF ${weekStart.day} ${_months[weekStart.month - 1].toUpperCase()}'
                     ' – ${weekEnd.day} ${_months[weekEnd.month - 1].toUpperCase()}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: .4,
-                      color: AppColors.textMuted,
+                      color: AppTheme.resolveColor(AppColors.textMuted),
                     ),
                   ),
                 ),
                 Text(_rm(weekExpense),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.terracottaDark)),
+                        color: AppTheme.resolveColor(AppColors.terracottaDark))),
               ],
             ),
           ),
@@ -112,27 +113,27 @@ class _DaySection extends StatelessWidget {
           Row(
             children: [
               Text('${date.day} ${_months[date.month - 1]}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.text)),
+                      color: AppTheme.resolveColor(AppColors.text))),
               const SizedBox(width: 6),
               Text(_days[date.weekday - 1],
-                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  style: TextStyle(fontSize: 12, color: AppTheme.resolveColor(AppColors.textMuted))),
               const Spacer(),
               if (dayExpense > 0)
                 Text(_rm(dayExpense),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.terracottaDark)),
+                        color: AppTheme.resolveColor(AppColors.terracottaDark))),
             ],
           ),
           const SizedBox(height: 4),
           for (int i = 0; i < items.length; i++) ...[
             _TxTile(item: items[i], onTap: onTap),
             if (i != items.length - 1)
-              const Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
           ],
         ],
       ),
@@ -170,13 +171,13 @@ class _TxTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(item.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.text)),
+                          color: AppTheme.resolveColor(AppColors.text))),
                   Text(item.category,
                       style:
-                          const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                          TextStyle(fontSize: 11, color: AppTheme.resolveColor(AppColors.textMuted))),
                 ],
               ),
             ),
@@ -184,7 +185,7 @@ class _TxTile extends StatelessWidget {
                 style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: isIncome ? AppColors.sage : AppColors.terracottaDark)),
+                    color: isIncome ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.terracottaDark))),
           ],
         ),
       ),
@@ -205,8 +206,8 @@ class _DashedDivider extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: List.generate(
             n,
-            (_) => const SizedBox(
-                width: 3, height: 1, child: ColoredBox(color: AppColors.border)),
+            (_) => SizedBox(
+                width: 3, height: 1, child: ColoredBox(color: AppTheme.resolveColor(AppColors.border))),
           ),
         );
       }),

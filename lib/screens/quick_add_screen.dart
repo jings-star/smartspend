@@ -93,13 +93,20 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
 
   String get _merchant => _merchantOv ?? _parsed.merchant;
   double? get _amount => _amountOv ?? _parsed.amount;
-  String get _fallback => _type == TxType.expense ? 'Food' : 'Other';
+  /// Used when nothing matches (not the server, not the keywords).
+  String get _fallback => 'Other';
 
   String? get _category {
     if (_categoryOv != null) return _categoryOv;
     final cats = CategoryStore.instance.names(_type == TxType.expense);
     if (_serverCat != null && cats.contains(_serverCat)) return _serverCat;
-    return _merchant.isEmpty ? null : _fallback;
+    if (_merchant.isEmpty) return null;
+    // No server answer: look for a keyword on this phone ("grab" -> Transport).
+    return CategoryStore.instance.suggestFromKeywords(
+          _ctrl.text,
+          _type == TxType.expense,
+        ) ??
+        _fallback;
   }
 
   bool get _canSave => _merchant.isNotEmpty && _amount != null && _amount! > 0;
@@ -171,10 +178,11 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     );
   }
 
-  Future<String?> _pickFromList(String title, List<String> options) {
+  Future<String?> _pickFromList(String title, List<String> options,
+      {bool categories = false}) {
     return showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -194,10 +202,12 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                     for (final o in options)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Text(
-                          kCategoryEmoji[o] ?? '',
-                          style: const TextStyle(fontSize: 20),
-                        ),
+                        leading: categories
+                            ? Text(
+                                CategoryStore.instance.emojiFor(o),
+                                style: const TextStyle(fontSize: 20),
+                              )
+                            : null,
                         title: Text(
                           o,
                           style: AppTheme.body(14, weight: FontWeight.w600),
@@ -223,7 +233,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     final r = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.paper,
+        backgroundColor: AppTheme.resolveColor(AppColors.paper),
         title: Text(title, style: AppTheme.heading(18)),
         content: TextField(
           controller: c,
@@ -263,6 +273,11 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
 
   Future<void> _save() async {
     final category = _category ?? _fallback;
+    // "Other" must exist on the Category page, or the user could not pick it.
+    if (category == _fallback) {
+      CategoryStore.instance
+          .ensureCategory(_type == TxType.expense, _fallback, '📦');
+    }
 
     final item = TransactionItem(
       id: '${DateTime.now().microsecondsSinceEpoch}',
@@ -313,7 +328,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     final amt = _amount;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: Column(
           children: [
@@ -330,14 +345,14 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AppColors.paper,
+                          color: AppTheme.resolveColor(AppColors.paper),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.chevron_left,
                           size: 20,
-                          color: AppColors.text,
+                          color: AppTheme.resolveColor(AppColors.text),
                         ),
                       ),
                     ),
@@ -356,7 +371,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                       Expanded(
                         child: _typePill(
                           'Expense',
-                          AppColors.coral,
+                          AppTheme.resolveColor(AppColors.coral),
                           isExpense,
                           () => _setType(TxType.expense),
                         ),
@@ -365,7 +380,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                       Expanded(
                         child: _typePill(
                           'Income',
-                          AppColors.sage,
+                          AppTheme.resolveColor(AppColors.sage),
                           !isExpense,
                           () => _setType(TxType.income),
                         ),
@@ -376,10 +391,10 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                     decoration: BoxDecoration(
-                      color: AppColors.paper,
+                      color: AppTheme.resolveColor(AppColors.paper),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: AppColors.terracotta,
+                        color: AppTheme.resolveColor(AppColors.terracotta),
                         width: 1.2,
                       ),
                     ),
@@ -391,7 +406,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                           style: AppTheme.body(
                             10,
                             weight: FontWeight.w700,
-                            color: AppColors.textFaint,
+                            color: AppTheme.resolveColor(AppColors.textFaint),
                           ),
                         ),
                         TextField(
@@ -409,7 +424,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                             hintText: 'e.g. village grocer 17.35',
                             hintStyle: AppTheme.heading(15).copyWith(
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textFaint,
+                              color: AppTheme.resolveColor(AppColors.textFaint),
                             ),
                           ),
                         ),
@@ -420,9 +435,9 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: AppColors.paper,
+                      color: AppTheme.resolveColor(AppColors.paper),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                     ),
                     child: Column(
                       children: [
@@ -436,7 +451,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                             }
                           },
                         ),
-                        const Divider(height: 1, color: AppColors.border),
+                        Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
                         _row(
                           'Amount',
                           amt == null ? '—' : Money.format(amt),
@@ -450,12 +465,13 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                             if (n != null) setState(() => _amountOv = n);
                           },
                         ),
-                        const Divider(height: 1, color: AppColors.border),
+                        Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
                         _row(
                           'Category',
                           _category ?? '—',
                           onTap: () async {
-                            final v = await _pickFromList('Category', cats);
+                            final v =
+                              await _pickFromList('Category', cats, categories: true);
                             if (v != null) setState(() => _categoryOv = v);
                           },
                         ),
@@ -482,14 +498,14 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                   Center(
                     child: Text(
                       'Not right?',
-                      style: AppTheme.body(12.5, color: AppColors.textMuted),
+                      style: AppTheme.body(12.5, color: AppTheme.resolveColor(AppColors.textMuted)),
                     ),
                   ),
                   const SizedBox(height: 10),
                   Center(
                     child: Text(
                       'Tap to adjust before saving.',
-                      style: AppTheme.body(12.5, color: AppColors.textFaint),
+                      style: AppTheme.body(12.5, color: AppTheme.resolveColor(AppColors.textFaint)),
                     ),
                   ),
                 ],
@@ -499,7 +515,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: PrimaryButton(
                 label: 'Save transaction',
-                color: AppColors.sage,
+                color: AppTheme.resolveColor(AppColors.sage),
                 onPressed: _canSave ? _save : null,
               ),
             ),
@@ -548,7 +564,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
-            Text(label, style: AppTheme.body(13, color: AppColors.textMuted)),
+            Text(label, style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted))),
             const Spacer(),
             Text(value, style: AppTheme.body(13, weight: FontWeight.w800)),
           ],
@@ -565,15 +581,15 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(
           text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTheme.body(12, color: AppColors.textMuted),
+          style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
         ),
       ),
     );

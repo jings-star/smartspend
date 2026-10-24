@@ -153,15 +153,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     if (picked != null) setState(() => _date = picked);
   }
 
-  /// Small leading widget: emoji for built-in categories, icon for custom ones.
+  /// Small leading widget: the category's emoji (from the Category page).
   Widget _catLeading(String name, {double size = 20}) {
-    final e = kCategoryEmoji[name];
-    if (e != null) return Text(e, style: TextStyle(fontSize: size));
-    return Icon(
-      CategoryStore.instance.iconFor(name),
-      size: size,
-      color: AppColors.terracotta,
-    );
+    return Text(CategoryStore.instance.emojiFor(name),
+        style: TextStyle(fontSize: size));
   }
 
   Future<String?> _pickFromList(
@@ -171,7 +166,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   }) {
     return showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -181,7 +176,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           children: [
-            Text(title, style: AppTheme.heading(17, color: AppColors.text)),
+            Text(title, style: AppTheme.heading(17, color: AppTheme.resolveColor(AppColors.text))),
             const SizedBox(height: 8),
             for (final o in options)
               ListTile(
@@ -189,8 +184,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 leading: categoryIcons ? _catLeading(o) : null,
                 title: Text(
                   o,
-                  style: const TextStyle(
-                    color: AppColors.text,
+                  style: TextStyle(
+                    color: AppTheme.resolveColor(AppColors.text),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -305,7 +300,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: Column(
           children: [
@@ -322,21 +317,21 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: AppColors.paper,
+                          color: AppTheme.resolveColor(AppColors.paper),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.chevron_left,
                           size: 20,
-                          color: AppColors.text,
+                          color: AppTheme.resolveColor(AppColors.text),
                         ),
                       ),
                     ),
                   ),
                   Text(
                     'Edit Transaction',
-                    style: AppTheme.heading(17, color: AppColors.text),
+                    style: AppTheme.heading(17, color: AppTheme.resolveColor(AppColors.text)),
                   ),
                 ],
               ),
@@ -364,10 +359,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                           const Spacer(),
                           Text(
                             '${Money.symbol} ',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.text,
+                              color: AppTheme.resolveColor(AppColors.text),
                             ),
                           ),
                           IntrinsicWidth(
@@ -381,10 +376,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                                       decimal: true,
                                     ),
                                 onChanged: (_) => setState(() {}),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.text,
+                                  color: AppTheme.resolveColor(AppColors.text),
                                 ),
                                 decoration: _bare,
                               ),
@@ -433,20 +428,20 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Notes',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textFaint,
+                              color: AppTheme.resolveColor(AppColors.textFaint),
                             ),
                           ),
                           TextField(
                             controller: _notesCtrl,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.text,
+                              color: AppTheme.resolveColor(AppColors.text),
                             ),
                             decoration: _bare.copyWith(hintText: 'Add a note'),
                           ),
@@ -456,12 +451,12 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           'Split transaction',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.text,
+                            color: AppTheme.resolveColor(AppColors.text),
                           ),
                         ),
                         const Spacer(),
@@ -469,8 +464,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                           value: _split,
                           onChanged: _toggleSplit,
                           activeColor: Colors.white,
-                          activeTrackColor: AppColors.terracotta,
-                          inactiveTrackColor: AppColors.border,
+                          activeTrackColor: AppTheme.resolveColor(AppColors.terracotta),
+                          inactiveTrackColor: AppTheme.resolveColor(AppColors.border),
                           inactiveThumbColor: Colors.white,
                           trackOutlineColor: const WidgetStatePropertyAll(
                             Colors.transparent,
@@ -485,10 +480,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: ElevatedButton(
                         onPressed: _save,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.sage,
+                          backgroundColor: AppTheme.resolveColor(AppColors.sage),
                           foregroundColor: Colors.white,
                           elevation: 6,
-                          shadowColor: AppColors.sage.withOpacity(0.4),
+                          shadowColor: AppTheme.resolveColor(AppColors.sage).withOpacity(0.4),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(26),
                           ),
@@ -530,10 +525,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         height: 38,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppColors.sage.withOpacity(0.15) : AppColors.paper,
+          color: selected ? AppTheme.resolveColor(AppColors.sage).withOpacity(0.15) : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? AppColors.sage : AppColors.border,
+            color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.border),
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -542,7 +537,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: selected ? AppColors.text : AppColors.textMuted,
+            color: selected ? AppTheme.resolveColor(AppColors.text) : AppTheme.resolveColor(AppColors.textMuted),
           ),
         ),
       ),
@@ -563,9 +558,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         padding: padding,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.paper,
+          color: AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
         ),
         child: child,
       ),
@@ -574,19 +569,19 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
   Widget _label(String s) => Text(
     s,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w500,
-      color: AppColors.textMuted,
+      color: AppTheme.resolveColor(AppColors.textMuted),
     ),
   );
 
   Widget _value(String s) => Text(
     s,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w700,
-      color: AppColors.text,
+      color: AppTheme.resolveColor(AppColors.text),
     ),
   );
 
@@ -594,7 +589,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.terracotta.withOpacity(0.15),
+        color: AppTheme.resolveColor(AppColors.terracotta).withOpacity(0.15),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -604,10 +599,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           const SizedBox(width: 5),
           Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: AppColors.terracottaDark,
+              color: AppTheme.resolveColor(AppColors.terracottaDark),
             ),
           ),
         ],
@@ -620,14 +615,14 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Column(
         children: [
           for (var i = 0; i < _splits.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: AppColors.border),
+            if (i > 0) Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
             SizedBox(
               height: 44,
               child: Row(
@@ -644,10 +639,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                             child: Text(
                               _splits[i].category,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.text,
+                                color: AppTheme.resolveColor(AppColors.text),
                               ),
                             ),
                           ),
@@ -657,10 +652,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   ),
                   Text(
                     '${Money.symbol} ',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.terracottaDark,
+                      color: AppTheme.resolveColor(AppColors.terracottaDark),
                     ),
                   ),
                   SizedBox(
@@ -674,10 +669,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       onChanged: (v) => setState(
                         () => _splits[i].amount = double.tryParse(v) ?? 0,
                       ),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.terracottaDark,
+                        color: AppTheme.resolveColor(AppColors.terracottaDark),
                       ),
                       decoration: _bare,
                     ),
@@ -685,12 +680,12 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                   if (_splits.length > 2)
                     GestureDetector(
                       onTap: () => _removeSplit(i),
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.only(left: 8),
                         child: Icon(
                           Icons.close,
                           size: 16,
-                          color: AppColors.textFaint,
+                          color: AppTheme.resolveColor(AppColors.textFaint),
                         ),
                       ),
                     ),
@@ -698,15 +693,15 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               ),
             ),
           ],
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
           TextButton(
             onPressed: _addSplit,
-            child: const Text(
+            child: Text(
               '+ Add split',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.terracottaDark,
+                color: AppTheme.resolveColor(AppColors.terracottaDark),
               ),
             ),
           ),
@@ -717,9 +712,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 diff > 0
                     ? '${Money.format(diff)} left to allocate'
                     : 'Over by ${Money.format(-diff)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: AppColors.textMuted,
+                  color: AppTheme.resolveColor(AppColors.textMuted),
                 ),
               ),
             ),

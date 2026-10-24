@@ -11,9 +11,9 @@ Color _dotColor(NotifSeverity s) {
     case NotifSeverity.critical:
       return _criticalColor;
     case NotifSeverity.warning:
-      return AppColors.gold;
+      return AppTheme.resolveColor(AppColors.gold);
     case NotifSeverity.success:
-      return AppColors.sage;
+      return AppTheme.resolveColor(AppColors.sage);
   }
 }
 
@@ -100,16 +100,16 @@ class NotificationTile extends StatelessWidget {
                           style: AppTheme.body(13,
                               weight: FontWeight.w800,
                               color: unread
-                                  ? AppColors.text
-                                  : AppColors.textMuted)),
+                                  ? AppTheme.resolveColor(AppColors.text)
+                                  : AppTheme.resolveColor(AppColors.textMuted))),
                       const SizedBox(height: 3),
                       Text(n.body,
                           style:
-                              AppTheme.body(11, color: AppColors.textMuted)),
+                              AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted))),
                       const SizedBox(height: 8),
                       Text(timeAgo(n.createdAt),
                           style:
-                              AppTheme.body(10, color: AppColors.textFaint)),
+                              AppTheme.body(10, color: AppTheme.resolveColor(AppColors.textFaint))),
                     ],
                   ),
                 ),
@@ -118,18 +118,18 @@ class NotificationTile extends StatelessWidget {
                   if (unread)
                     GestureDetector(
                       onTap: onMarkRead,
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.all(4),
                         child: Icon(Icons.check,
-                            size: 16, color: AppColors.textFaint),
+                            size: 16, color: AppTheme.resolveColor(AppColors.textFaint)),
                       ),
                     ),
                   GestureDetector(
                     onTap: onDelete,
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(4),
                       child: Icon(Icons.delete,
-                          size: 16, color: AppColors.textFaint),
+                          size: 16, color: AppTheme.resolveColor(AppColors.textFaint)),
                     ),
                   ),
                 ],
@@ -171,11 +171,11 @@ class NotificationEmptyState extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: AppColors.terracotta.withOpacity(0.12),
+                color: AppTheme.resolveColor(AppColors.terracotta).withOpacity(0.12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.notifications_off_outlined,
-                  size: 26, color: AppColors.terracottaDark),
+              child: Icon(Icons.notifications_off_outlined,
+                  size: 26, color: AppTheme.resolveColor(AppColors.terracottaDark)),
             ),
             const SizedBox(height: 14),
             Text(title,
@@ -184,7 +184,7 @@ class NotificationEmptyState extends StatelessWidget {
             const SizedBox(height: 6),
             Text(message,
                 textAlign: TextAlign.center,
-                style: AppTheme.body(12, color: AppColors.textMuted)),
+                style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted))),
           ],
         ),
       ),

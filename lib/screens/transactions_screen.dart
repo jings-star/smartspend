@@ -4,7 +4,7 @@ import '../models/tx_filter.dart';
 import '../services/transaction_repository.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import 'add_transaction_sheet.dart';
+import '../widgets/add_transaction_sheet.dart';
 import 'filter_sheet.dart';
 import 'add_transaction_screen.dart';
 import 'edit_transaction_screen.dart';
@@ -14,6 +14,7 @@ import 'transaction_group_card.dart';
 import 'quick_add_screen.dart';
 import 'notifications_screen.dart';
 // import 'app_shell.dart';
+import '../services/category_store.dart';
 import '../services/preferences_store.dart';
 
 const _monthNames = [
@@ -185,7 +186,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget build(BuildContext context) {
     // Redraw whenever the data OR the selected currency changes.
     return ListenableBuilder(
-      listenable: Listenable.merge([_repo, PreferencesStore.currency]),
+      listenable: Listenable.merge([
+        _repo,
+        PreferencesStore.currency,
+        CategoryStore.instance,
+      ]),
       builder: (context, _) => _buildPage(context),
     );
   }
@@ -208,7 +213,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: Column(
           children: [
@@ -218,7 +223,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 children: [
                   Text(
                     _monthLabel,
-                    style: AppTheme.heading(17, color: AppColors.text),
+                    style: AppTheme.heading(17, color: AppTheme.resolveColor(AppColors.text)),
                   ),
                   const Spacer(),
                   _roundIcon(
@@ -245,20 +250,20 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 children: [
                   IconButton(
                     onPressed: () => _shiftMonth(-1),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.chevron_left,
-                      color: AppColors.textMuted,
+                      color: AppTheme.resolveColor(AppColors.textMuted),
                     ),
                   ),
                   Text(
                     _monthLabel,
-                    style: AppTheme.heading(20, color: AppColors.text),
+                    style: AppTheme.heading(20, color: AppTheme.resolveColor(AppColors.text)),
                   ),
                   IconButton(
                     onPressed: () => _shiftMonth(1),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.chevron_right,
-                      color: AppColors.textMuted,
+                      color: AppTheme.resolveColor(AppColors.textMuted),
                     ),
                   ),
                 ],
@@ -272,8 +277,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     child: SummaryCard(
                       label: 'Income',
                       amount: income,
-                      dotColor: AppColors.sage,
-                      amountColor: AppColors.text,
+                      dotColor: AppTheme.resolveColor(AppColors.sage),
+                      amountColor: AppTheme.resolveColor(AppColors.text),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -281,8 +286,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     child: SummaryCard(
                       label: 'Expense',
                       amount: expense,
-                      dotColor: AppColors.terracottaDark,
-                      amountColor: AppColors.terracottaDark,
+                      dotColor: AppTheme.resolveColor(AppColors.terracottaDark),
+                      amountColor: AppTheme.resolveColor(AppColors.terracottaDark),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -290,8 +295,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     child: SummaryCard(
                       label: 'Balance',
                       amount: income - expense,
-                      dotColor: AppColors.gold,
-                      amountColor: AppColors.gold,
+                      dotColor: AppTheme.resolveColor(AppColors.gold),
+                      amountColor: AppTheme.resolveColor(AppColors.gold),
                     ),
                   ),
                 ],
@@ -300,10 +305,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             const SizedBox(height: 16),
             Expanded(
               child: items.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
                         'No transactions found',
-                        style: TextStyle(color: AppColors.textMuted),
+                        style: TextStyle(color: AppTheme.resolveColor(AppColors.textMuted)),
                       ),
                     )
                   : ListView(
@@ -322,7 +327,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.terracotta,
+        backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
         foregroundColor: Colors.white,
         shape: const CircleBorder(),
         onPressed: _onAdd,
@@ -343,10 +348,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         width: 34,
         height: 34,
         decoration: BoxDecoration(
-          color: filled ? AppColors.terracotta : AppColors.paper,
+          color: filled ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.paper),
           shape: BoxShape.circle,
           border: Border.all(
-            color: active ? AppColors.terracotta : AppColors.border,
+            color: active ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border),
           ),
         ),
         child: Icon(
@@ -354,7 +359,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           size: 16,
           color: filled
               ? Colors.white
-              : (active ? AppColors.terracotta : AppColors.textMuted),
+              : (active ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.textMuted)),
         ),
       ),
     );

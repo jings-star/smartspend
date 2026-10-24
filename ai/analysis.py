@@ -14,10 +14,21 @@ from statistics import median
 WINDOW_DAYS = 90
 
 # Categories counted as "needs"; every other expense counts as "wants".
-# Edit this to match the categories in your app (lower-case).
+# Names are lower-case and must match the category names in the app
+# (CategoryStore). Anything not listed here, including categories the user
+# creates themselves and "Other", is counted as a want.
+#
+# App categories that are wants: shopping, entertainment, personal care, other.
 NEEDS = {
-    "food", "groceries", "transport", "rent", "bills", "utilities",
-    "education", "tuition", "health", "phone", "internet",
+    # starter categories (both user types)
+    "food", "groceries", "transport", "bills", "health",
+    # student extras added by onboarding
+    "education", "tuition & fees", "books & supplies", "phone & data",
+    # working-adult extras added by onboarding
+    "rent", "insurance", "loan repayment", "tax", "family support",
+    # older / alternative names, kept so old transactions still count
+    "utilities", "bills & utilities", "housing", "food & drink",
+    "tuition", "books", "phone", "internet",
 }
 # Expenses in these categories are treated as money saved, not spent.
 SAVING_CATS = {"savings", "investment", "investments"}

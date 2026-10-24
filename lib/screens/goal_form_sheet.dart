@@ -10,7 +10,7 @@ Future<SavingsGoal?> showGoalFormSheet(BuildContext context,
   return showModalBottomSheet<SavingsGoal>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (_) => _GoalForm(initial: initial),
@@ -94,7 +94,7 @@ class _GoalFormState extends State<_GoalForm> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppTheme.resolveColor(AppColors.border),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -107,8 +107,8 @@ class _GoalFormState extends State<_GoalForm> {
                 ),
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
-                  child: const Icon(Icons.close,
-                      size: 20, color: AppColors.textMuted),
+                  child: Icon(Icons.close,
+                      size: 20, color: AppTheme.resolveColor(AppColors.textMuted)),
                 ),
               ]),
               const SizedBox(height: 16),
@@ -162,14 +162,14 @@ class _GoalFormState extends State<_GoalForm> {
                           alignment: Alignment.centerLeft,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
-                            color: AppColors.background,
+                            color: AppTheme.resolveColor(AppColors.background),
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                           ),
                           child: Text(fmtMonthYear(_date),
                               style: AppTheme.body(14,
                                   weight: FontWeight.w600,
-                                  color: AppColors.textMuted)),
+                                  color: AppTheme.resolveColor(AppColors.textMuted))),
                         ),
                       ),
                     ],
@@ -180,14 +180,14 @@ class _GoalFormState extends State<_GoalForm> {
               Text(
                 'Tip: shorter timelines need bigger monthly contributions — '
                 'the AI assistant can help you check what\'s realistic.',
-                style: AppTheme.body(11, color: AppColors.textMuted),
+                style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Text(_error!,
                     style: AppTheme.body(12,
                         weight: FontWeight.w600,
-                        color: AppColors.terracottaDark)),
+                        color: AppTheme.resolveColor(AppColors.terracottaDark))),
               ],
               const SizedBox(height: 18),
               Row(children: [
@@ -197,13 +197,13 @@ class _GoalFormState extends State<_GoalForm> {
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(24)),
                       ),
                       child: Text('Cancel',
                           style: AppTheme.body(13,
-                              weight: FontWeight.w700, color: AppColors.text)),
+                              weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.text))),
                     ),
                   ),
                 ),
@@ -214,7 +214,7 @@ class _GoalFormState extends State<_GoalForm> {
                     child: ElevatedButton(
                       onPressed: _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.terracotta,
+                        backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -236,28 +236,28 @@ class _GoalFormState extends State<_GoalForm> {
 
   Widget _label(String s) => Text(s,
       style: AppTheme.body(12,
-          weight: FontWeight.w700, color: AppColors.textMuted));
+          weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.textMuted)));
 
   InputDecoration _inputDeco(String hint) => InputDecoration(
         isDense: true,
         filled: true,
-        fillColor: AppColors.background,
+        fillColor: AppTheme.resolveColor(AppColors.background),
         hintText: hint,
         hintStyle: AppTheme.body(14,
-            weight: FontWeight.w500, color: AppColors.textFaint),
+            weight: FontWeight.w500, color: AppTheme.resolveColor(AppColors.textFaint)),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.terracotta),
+          borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.terracotta)),
         ),
       );
 
@@ -273,7 +273,7 @@ class _GoalFormState extends State<_GoalForm> {
           color: c.tint,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? AppColors.terracottaDark : Colors.transparent,
+            color: selected ? AppTheme.resolveColor(AppColors.terracottaDark) : Colors.transparent,
             width: 1.8,
           ),
         ),

@@ -148,7 +148,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void _snack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg, style: AppTheme.body(13, color: Colors.white))),
+      SnackBar(
+        content: Text(msg, style: AppTheme.body(13, color: Colors.white)),
+      ),
     );
   }
 
@@ -161,7 +163,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: AppTheme.resolveColor(AppColors.paper),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -184,13 +186,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               if (_photo != null)
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.delete_outline,
-                    color: AppColors.coral,
+                    color: AppTheme.resolveColor(AppColors.coral),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Remove photo',
-                    style: TextStyle(color: AppColors.coral),
+                    style: TextStyle(color: AppTheme.resolveColor(AppColors.coral)),
                   ),
                   onTap: () => Navigator.pop(ctx, 'remove'),
                 ),
@@ -281,13 +283,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.paper,
+        backgroundColor: AppTheme.resolveColor(AppColors.paper),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text('Change password?', style: AppTheme.heading(20)),
         content: Text(
           'Your password will be changed. Use the new password the next '
           'time you log in.',
-          style: AppTheme.body(13, color: AppColors.textMuted),
+          style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
         ),
         actions: [
           TextButton(
@@ -304,7 +306,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               style: AppTheme.body(
                 13,
                 weight: FontWeight.w700,
-                color: AppColors.terracotta,
+                color: AppTheme.resolveColor(AppColors.terracotta),
               ),
             ),
           ),
@@ -318,7 +320,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _save() async {
     // The user typed something in the password section but never verified.
-    final touchedPassword = _hasPassword &&
+    final touchedPassword =
+        _hasPassword &&
         _showPassword &&
         (_currentPw.text.isNotEmpty ||
             _newPw.text.isNotEmpty ||
@@ -332,7 +335,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final user = _user;
     if (user == null) return;
 
-    final changingPassword = _hasPassword &&
+    final changingPassword =
+        _hasPassword &&
         _showPassword &&
         _currentVerified &&
         _newPw.text.isNotEmpty;
@@ -367,9 +371,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       setState(() => _saving = false);
       _snack(
-        changingPassword
-            ? 'Profile and password updated.'
-            : 'Profile updated.',
+        changingPassword ? 'Profile and password updated.' : 'Profile updated.',
       );
       Navigator.pop(context);
     } on FirebaseAuthException catch (e) {
@@ -418,18 +420,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       status = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(
+          SizedBox(
             width: 14,
             height: 14,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.terracotta,
+              color: AppTheme.resolveColor(AppColors.terracotta),
             ),
           ),
           const SizedBox(width: 8),
           Text(
             'Checking...',
-            style: AppTheme.body(12, color: AppColors.textMuted),
+            style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
           ),
         ],
       );
@@ -437,14 +439,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       status = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.check_circle, size: 16, color: AppColors.sage),
+          Icon(Icons.check_circle, size: 16, color: AppTheme.resolveColor(AppColors.sage)),
           const SizedBox(width: 6),
           Text(
             'Password verified',
             style: AppTheme.body(
               12,
               weight: FontWeight.w700,
-              color: AppColors.sage,
+              color: AppTheme.resolveColor(AppColors.sage),
             ),
           ),
         ],
@@ -452,7 +454,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } else if (_currentError != null) {
       status = Text(
         _currentError!,
-        style: AppTheme.body(12, color: AppColors.coral),
+        style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.coral)),
       );
     } else {
       return const SizedBox.shrink(); // nothing to show yet
@@ -476,7 +478,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           return const SizedBox.shrink();
         }
         final match = _newPw.text == _confirmPw.text;
-        final color = match ? AppColors.sage : AppColors.coral;
+        final color = match ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.coral);
         return Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Align(
@@ -520,15 +522,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
+      return Scaffold(
+        backgroundColor: AppTheme.resolveColor(AppColors.background),
         body: Center(
-          child: CircularProgressIndicator(color: AppColors.terracotta),
+          child: CircularProgressIndicator(color: AppTheme.resolveColor(AppColors.terracotta)),
         ),
       );
     }
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -541,8 +543,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   alignment: Alignment.center,
                   children: [
                     const Align(
-                        alignment: Alignment.centerLeft,
-                        child: RoundBackButton()),
+                      alignment: Alignment.centerLeft,
+                      child: RoundBackButton(),
+                    ),
                     Text('Edit profile', style: AppTheme.heading(17)),
                   ],
                 ),
@@ -555,8 +558,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     alignment: Alignment.center,
                     children: [
                       ProfileAvatar(
-                        initial:
-                            v.text.isEmpty ? '?' : v.text[0].toUpperCase(),
+                        initial: v.text.isEmpty ? '?' : v.text[0].toUpperCase(),
                         photoBytes: _photo,
                         photoUrl: _user?.photoURL, // Google picture fallback
                         size: 66,
@@ -564,12 +566,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         onTap: _changePhoto,
                       ),
                       if (_photoBusy)
-                        const SizedBox(
+                        SizedBox(
                           width: 24,
                           height: 24,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: AppColors.terracotta,
+                            color: AppTheme.resolveColor(AppColors.terracotta),
                           ),
                         ),
                     ],
@@ -578,7 +580,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
               const SizedBox(height: 28),
               _InlineField(
-                  label: 'ID', controller: _idController, readOnly: true),
+                label: 'ID',
+                controller: _idController,
+                readOnly: true,
+              ),
               const SizedBox(height: 12),
               _InlineField(label: 'NICKNAME', controller: _nickname),
               const SizedBox(height: 12),
@@ -598,7 +603,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ),
               if (_hasPassword) ...[
                 const SizedBox(height: 22),
-                const Divider(color: AppColors.border, height: 1),
+                Divider(color: AppTheme.resolveColor(AppColors.border), height: 1),
                 const SizedBox(height: 10),
                 InkWell(
                   borderRadius: BorderRadius.circular(14),
@@ -611,23 +616,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.coralTint,
+                            color: AppTheme.resolveColor(AppColors.coralTint),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.lock_outline,
-                              size: 20, color: AppColors.coral),
+                          child: Icon(
+                            Icons.lock_outline,
+                            size: 20,
+                            color: AppTheme.resolveColor(AppColors.coral),
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
-                          child: Text('Change password',
-                              style: AppTheme.body(13.5,
-                                  weight: FontWeight.w700)),
+                          child: Text(
+                            'Change password',
+                            style: AppTheme.body(13.5, weight: FontWeight.w700),
+                          ),
                         ),
                         AnimatedRotation(
                           turns: _showPassword ? 0.5 : 0,
                           duration: const Duration(milliseconds: 200),
-                          child: const Icon(Icons.keyboard_arrow_down,
-                              size: 22, color: AppColors.textFaint),
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 22,
+                            color: AppTheme.resolveColor(AppColors.textFaint),
+                          ),
                         ),
                       ],
                     ),
@@ -686,7 +698,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 22),
               PrimaryButton(
                 label: 'Save Changes',
-                color: AppColors.sage,
+                color: AppTheme.resolveColor(AppColors.sage),
                 loading: _saving,
                 onPressed: _save,
               ),
@@ -722,16 +734,19 @@ class _InlineField extends StatelessWidget {
       height: 50,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Row(
         children: [
           Text(
             label,
-            style: AppTheme.body(11,
-                weight: FontWeight.w700, color: AppColors.textFaint),
+            style: AppTheme.body(
+              11,
+              weight: FontWeight.w700,
+              color: AppTheme.resolveColor(AppColors.textFaint),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -741,13 +756,13 @@ class _InlineField extends StatelessWidget {
               keyboardType: keyboardType,
               textInputAction: action,
               textAlign: TextAlign.right,
-              cursorColor: AppColors.terracotta,
+              cursorColor: AppTheme.resolveColor(AppColors.terracotta),
               style: AppTheme.body(13, weight: FontWeight.w700),
               decoration: InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
                 hintText: hint,
-                hintStyle: AppTheme.body(13, color: AppColors.textFaint),
+                hintStyle: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textFaint)),
               ),
             ),
           ),

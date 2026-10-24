@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/app_entry_preferences.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../main.dart' show AuthGate;
 
 class LandingScreen extends StatefulWidget {
@@ -75,10 +76,10 @@ class _LandingScreenState extends State<LandingScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.account_balance_wallet_rounded,
                     size: 88,
-                    color: AppColors.terracotta,
+                    color: AppTheme.resolveColor(AppColors.terracotta),
                   ),
 
                   const SizedBox(height: 24),
@@ -113,7 +114,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     child: ElevatedButton(
                       onPressed: _loading ? null : _continueWithAccount,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.terracotta,
+                        backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -137,8 +138,8 @@ class _LandingScreenState extends State<LandingScreen> {
                     child: OutlinedButton(
                       onPressed: _loading ? null : _continueAsGuest,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.terracotta,
-                        side: const BorderSide(color: AppColors.terracotta),
+                        foregroundColor: AppTheme.resolveColor(AppColors.terracotta),
+                        side: BorderSide(color: AppTheme.resolveColor(AppColors.terracotta)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -155,8 +156,8 @@ class _LandingScreenState extends State<LandingScreen> {
 
                   if (_loading) ...[
                     const SizedBox(height: 24),
-                    const CircularProgressIndicator(
-                      color: AppColors.terracotta,
+                    CircularProgressIndicator(
+                      color: AppTheme.resolveColor(AppColors.terracotta),
                     ),
                   ],
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/recurring_transaction.dart';
+import '../services/category_store.dart';
 import '../services/recurring_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -20,7 +21,7 @@ Future<void> showRecurringFormSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -53,8 +54,16 @@ class _RecurringFormState extends State<_RecurringForm> {
   late bool _remind;
 
   bool get _isEdit => widget.existing != null;
-  List<String> get _categories =>
-      _type == RecurringType.expense ? expenseCategories : incomeCategories;
+  /// The categories come from the Category page (CategoryStore).
+  List<String> get _categories {
+    final names = CategoryStore.instance.names(_type == RecurringType.expense);
+    final e = widget.existing;
+    // Keep the saved category even if it was deleted from the Category page.
+    if (e != null && e.type == _type && !names.contains(e.category)) {
+      return [...names, e.category];
+    }
+    return names.isEmpty ? const ['Other'] : names;
+  }
 
   @override
   void initState() {
@@ -66,7 +75,7 @@ class _RecurringFormState extends State<_RecurringForm> {
     _notes = TextEditingController(text: e?.notes ?? '');
     _type = e?.type ?? RecurringType.expense;
     _frequency = e?.frequency ?? Frequency.monthly;
-    _category = e?.category ?? expenseCategories.first;
+    _category = e?.category ?? _categories.first;
     _start = e?.startDate ?? DateTime.now();
     _method = e?.paymentMethod ?? paymentMethods.first;
     _active = e?.active ?? true;
@@ -154,7 +163,7 @@ class _RecurringFormState extends State<_RecurringForm> {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: AppTheme.resolveColor(AppColors.border),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -175,12 +184,12 @@ class _RecurringFormState extends State<_RecurringForm> {
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AppColors.paper,
+                          color: AppTheme.resolveColor(AppColors.paper),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                         ),
-                        child: const Icon(Icons.close,
-                            size: 16, color: AppColors.text),
+                        child: Icon(Icons.close,
+                            size: 16, color: AppTheme.resolveColor(AppColors.text)),
                       ),
                     ),
                   ],
@@ -189,7 +198,7 @@ class _RecurringFormState extends State<_RecurringForm> {
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
 
           // Scrollable form
           Flexible(
@@ -206,8 +215,8 @@ class _RecurringFormState extends State<_RecurringForm> {
                           child: _TypePill(
                             label: 'Expense',
                             selected: _type == RecurringType.expense,
-                            fill: AppColors.coralTint,
-                            line: AppColors.coral,
+                            fill: AppTheme.resolveColor(AppColors.coralTint),
+                            line: AppTheme.resolveColor(AppColors.coral),
                             onTap: () => _setType(RecurringType.expense),
                           ),
                         ),
@@ -216,8 +225,8 @@ class _RecurringFormState extends State<_RecurringForm> {
                           child: _TypePill(
                             label: 'Income',
                             selected: _type == RecurringType.income,
-                            fill: AppColors.sageTint,
-                            line: AppColors.sage,
+                            fill: AppTheme.resolveColor(AppColors.sageTint),
+                            line: AppTheme.resolveColor(AppColors.sage),
                             onTap: () => _setType(RecurringType.income),
                           ),
                         ),
@@ -307,10 +316,10 @@ class _RecurringFormState extends State<_RecurringForm> {
                                 child: _Box(
                                   child: Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                           Icons.calendar_today_outlined,
                                           size: 18,
-                                          color: AppColors.terracottaDark),
+                                          color: AppTheme.resolveColor(AppColors.terracottaDark)),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(formField(_start),
@@ -371,13 +380,13 @@ class _RecurringFormState extends State<_RecurringForm> {
                       Center(
                         child: TextButton.icon(
                           onPressed: _delete,
-                          icon: const Icon(Icons.delete_outline,
-                              size: 16, color: AppColors.coral),
+                          icon: Icon(Icons.delete_outline,
+                              size: 16, color: AppTheme.resolveColor(AppColors.coral)),
                           label: Text(
                             'Delete recurring transaction',
                             style: AppTheme.body(12.5,
                                 weight: FontWeight.w700,
-                                color: AppColors.coral),
+                                color: AppTheme.resolveColor(AppColors.coral)),
                           ),
                         ),
                       ),
@@ -390,7 +399,7 @@ class _RecurringFormState extends State<_RecurringForm> {
           ),
 
           // Pinned buttons
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Column(
@@ -402,8 +411,8 @@ class _RecurringFormState extends State<_RecurringForm> {
                 const SizedBox(height: 10),
                 OutlineActionButton(
                   label: 'Cancel',
-                  borderColor: AppColors.border,
-                  textColor: AppColors.text,
+                  borderColor: AppTheme.resolveColor(AppColors.border),
+                  textColor: AppTheme.resolveColor(AppColors.text),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -428,7 +437,7 @@ class _Label extends StatelessWidget {
       child: Text(
         text,
         style: AppTheme.body(10.5,
-            weight: FontWeight.w700, color: AppColors.textMuted),
+            weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.textMuted)),
       ),
     );
   }
@@ -471,13 +480,13 @@ class _Input extends StatelessWidget {
       validator: validator,
       maxLines: maxLines,
       textCapitalization: capitalization,
-      cursorColor: AppColors.terracotta,
+      cursorColor: AppTheme.resolveColor(AppColors.terracotta),
       style: AppTheme.body(13),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: AppTheme.body(13, color: AppColors.textFaint),
+        hintStyle: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textFaint)),
         filled: true,
-        fillColor: AppColors.paper,
+        fillColor: AppTheme.resolveColor(AppColors.paper),
         contentPadding: const EdgeInsets.symmetric(vertical: 15),
         prefixIcon: topAlignIcon
             ? Align(
@@ -486,16 +495,16 @@ class _Input extends StatelessWidget {
                 heightFactor: 1,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 14),
-                  child: Icon(icon, size: 16, color: AppColors.textMuted),
+                  child: Icon(icon, size: 16, color: AppTheme.resolveColor(AppColors.textMuted)),
                 ),
               )
-            : Icon(icon, size: 18, color: AppColors.terracottaDark),
-        border: _border(AppColors.border),
-        enabledBorder: _border(AppColors.border),
-        focusedBorder: _border(AppColors.terracotta),
-        errorBorder: _border(AppColors.coral),
-        focusedErrorBorder: _border(AppColors.coral),
-        errorStyle: AppTheme.body(11, color: AppColors.coral),
+            : Icon(icon, size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
+        border: _border(AppTheme.resolveColor(AppColors.border)),
+        enabledBorder: _border(AppTheme.resolveColor(AppColors.border)),
+        focusedBorder: _border(AppTheme.resolveColor(AppColors.terracotta)),
+        errorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+        focusedErrorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+        errorStyle: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.coral)),
       ),
     );
   }
@@ -511,9 +520,9 @@ class _Box extends StatelessWidget {
       height: 50,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: child,
     );
@@ -541,7 +550,7 @@ class _Dropdown<T> extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 18, color: AppColors.terracottaDark),
+            Icon(icon, size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -549,10 +558,10 @@ class _Dropdown<T> extends StatelessWidget {
               child: DropdownButton<T>(
                 value: value,
                 isExpanded: true,
-                dropdownColor: AppColors.paper,
+                dropdownColor: AppTheme.resolveColor(AppColors.paper),
                 borderRadius: BorderRadius.circular(14),
-                icon: const Icon(Icons.keyboard_arrow_down,
-                    size: 20, color: AppColors.textMuted),
+                icon: Icon(Icons.keyboard_arrow_down,
+                    size: 20, color: AppTheme.resolveColor(AppColors.textMuted)),
                 style: AppTheme.body(12.5),
                 items: [
                   for (final it in items)
@@ -597,15 +606,15 @@ class _TypePill extends StatelessWidget {
         height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? fill : AppColors.paper,
+          color: selected ? fill : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? line : AppColors.border),
+          border: Border.all(color: selected ? line : AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(
           label,
           style: AppTheme.body(12.5,
               weight: FontWeight.w700,
-              color: selected ? AppColors.text : AppColors.textMuted),
+              color: selected ? AppTheme.resolveColor(AppColors.text) : AppTheme.resolveColor(AppColors.textMuted)),
         ),
       ),
     );
@@ -636,7 +645,7 @@ class _SwitchRow extends StatelessWidget {
               Text(title, style: AppTheme.body(13, weight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(subtitle,
-                  style: AppTheme.body(11, color: AppColors.textMuted)),
+                  style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted))),
             ],
           ),
         ),
@@ -646,8 +655,8 @@ class _SwitchRow extends StatelessWidget {
           thumbColor: const WidgetStatePropertyAll(Colors.white),
           trackColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? AppColors.terracotta
-                : AppColors.border,
+                ? AppTheme.resolveColor(AppColors.terracotta)
+                : AppTheme.resolveColor(AppColors.border),
           ),
           trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
         ),

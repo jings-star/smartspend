@@ -49,7 +49,7 @@ class SheetShell extends StatelessWidget {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: AppColors.border,
+            color: AppTheme.resolveColor(AppColors.border),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -61,7 +61,7 @@ class SheetShell extends StatelessWidget {
           ),
           GestureDetector(
             onTap: () => Navigator.pop(context),
-            child: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
+            child: Icon(Icons.close, size: 20, color: AppTheme.resolveColor(AppColors.textMuted)),
           ),
         ]),
         if (subtitle != null) ...[
@@ -70,7 +70,7 @@ class SheetShell extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(subtitle!,
                 style: AppTheme.body(12,
-                    weight: FontWeight.w700, color: AppColors.textMuted)),
+                    weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.textMuted))),
           ),
         ],
       ]),
@@ -124,20 +124,20 @@ Future<DateTime?> showMonthSheet(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
                   color: sameMonth(m, selected)
-                      ? AppColors.terracotta
+                      ? AppTheme.resolveColor(AppColors.terracotta)
                       : Colors.white,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                       color: sameMonth(m, selected)
-                          ? AppColors.terracotta
-                          : AppColors.border),
+                          ? AppTheme.resolveColor(AppColors.terracotta)
+                          : AppTheme.resolveColor(AppColors.border)),
                 ),
                 child: Text(monthShortYear(m),
                     style: AppTheme.body(13,
                         weight: FontWeight.w800,
                         color: sameMonth(m, selected)
                             ? Colors.white
-                            : AppColors.text)),
+                            : AppTheme.resolveColor(AppColors.text))),
               ),
             ),
           ),
@@ -217,14 +217,14 @@ class _IncomeExpenseSheetState extends State<_IncomeExpenseSheet> {
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: on ? AppColors.terracotta : Colors.white,
+          color: on ? AppTheme.resolveColor(AppColors.terracotta) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: on ? AppColors.terracotta : AppColors.border),
+          border: Border.all(color: on ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(label,
             style: AppTheme.body(12,
                 weight: FontWeight.w800,
-                color: on ? Colors.white : AppColors.text)),
+                color: on ? Colors.white : AppTheme.resolveColor(AppColors.text))),
       ),
     );
   }
@@ -252,7 +252,7 @@ Future<void> showCategoryPieSheet(
         Text(
           "Pie shows this month's share. Each row compares monthly % vs. this week's %.",
           textAlign: TextAlign.center,
-          style: AppTheme.body(10, color: AppColors.textFaint),
+          style: AppTheme.body(10, color: AppTheme.resolveColor(AppColors.textFaint)),
         ),
         const SizedBox(height: 14),
         for (final g in groups)
@@ -277,7 +277,7 @@ Future<void> showCategoryPieSheet(
                     style: AppTheme.body(12, weight: FontWeight.w800)),
                 Text(
                     '${(lastWeekShare(all, month, g.names) * 100).round()}% this wk',
-                    style: AppTheme.body(10, color: AppColors.textMuted)),
+                    style: AppTheme.body(10, color: AppTheme.resolveColor(AppColors.textMuted))),
               ]),
             ]),
           ),
@@ -321,21 +321,21 @@ Future<void> showCategoryDetailSheet(
               Text('WEEK ${w + 1}',
                   style: AppTheme.body(11,
                       weight: FontWeight.w800,
-                      color: AppColors.terracottaDark)),
+                      color: AppTheme.resolveColor(AppColors.terracottaDark))),
               const Spacer(),
               Text(
                   fmtMoney(byWeek[w]!.fold<double>(0, (s, t) => s + t.amount)),
                   style: AppTheme.body(11,
                       weight: FontWeight.w800,
-                      color: AppColors.terracottaDark)),
+                      color: AppTheme.resolveColor(AppColors.terracottaDark))),
             ]),
           ),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
           for (final t in byWeek[w]!)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: AppColors.border)),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppTheme.resolveColor(AppColors.border))),
               ),
               child: Row(children: [
                 SizedBox(
@@ -343,7 +343,7 @@ Future<void> showCategoryDetailSheet(
                   child: Text('${t.date.day} ${monthShort(t.date)}',
                       style: AppTheme.body(11,
                           weight: FontWeight.w600,
-                          color: AppColors.textMuted)),
+                          color: AppTheme.resolveColor(AppColors.textMuted))),
                 ),
                 Expanded(
                   child: Text(t.title,
@@ -359,7 +359,7 @@ Future<void> showCategoryDetailSheet(
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 30),
             child: Text('No transactions this month',
-                style: AppTheme.body(12, color: AppColors.textMuted)),
+                style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted))),
           ),
       ]),
     ),

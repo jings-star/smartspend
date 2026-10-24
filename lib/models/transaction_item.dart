@@ -21,6 +21,10 @@ const Map<String, String> kCategoryEmoji = {
   'Income': '💰',
 };
 
+/// Emoji of every category on the Category page (the user's choice wins).
+/// Filled by CategoryStore.
+final Map<String, String> kExtraCategoryEmoji = {};
+
 const List<String> kExpenseCategories = [
   'Food',
   'Shopping',
@@ -57,7 +61,6 @@ class TransactionItem {
     this.receiptPath,
   });
 
-  String get emoji => kCategoryEmoji[category] ?? '📦';
+  String get emoji =>
+      kExtraCategoryEmoji[category] ?? kCategoryEmoji[category] ?? '📦';
 }
-
-

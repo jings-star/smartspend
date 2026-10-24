@@ -20,13 +20,13 @@ class InfoBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.sageTint,
+        color: AppTheme.resolveColor(AppColors.sageTint),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 16, color: AppColors.text),
+          Icon(icon, size: 16, color: AppTheme.resolveColor(AppColors.text)),
           const SizedBox(width: 8),
           Text(text, style: AppTheme.body(12.5, weight: FontWeight.w600)),
         ],

@@ -221,7 +221,7 @@ class _ExportSheetState extends State<_ExportSheet> {
           if (_range == _Range.custom && _custom != null) ...[
             const SizedBox(height: 8),
             Text(_period.$3,
-                style: AppTheme.body(11, color: AppColors.textMuted)),
+                style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted))),
           ],
           const SizedBox(height: 18),
           _label('INCLUDE IN REPORT'),
@@ -251,7 +251,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                   style: AppTheme.body(14,
                       weight: FontWeight.w800, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.terracotta,
+                backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -274,28 +274,28 @@ class _ExportSheetState extends State<_ExportSheet> {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: AppColors.sage.withOpacity(0.18),
+            color: AppTheme.resolveColor(AppColors.sage).withOpacity(0.18),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.check, color: AppColors.sage),
+          child: Icon(Icons.check, color: AppTheme.resolveColor(AppColors.sage)),
         ),
         const SizedBox(height: 12),
         Text('Report exported', style: AppTheme.heading(22)),
         const SizedBox(height: 4),
         Text('Your PDF is ready to view or share.',
-            style: AppTheme.body(12, color: AppColors.textMuted)),
+            style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted))),
         const SizedBox(height: 18),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.paper,
+            color: AppTheme.resolveColor(AppColors.paper),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
           ),
           child: Row(children: [
-            const Icon(Icons.picture_as_pdf,
-                color: AppColors.terracotta, size: 28),
+            Icon(Icons.picture_as_pdf,
+                color: AppTheme.resolveColor(AppColors.terracotta), size: 28),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -305,7 +305,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.body(12, weight: FontWeight.w800)),
                   Text('$kb KB · ${r.pages} page${r.pages == 1 ? '' : 's'}',
-                      style: AppTheme.body(10, color: AppColors.textMuted)),
+                      style: AppTheme.body(10, color: AppTheme.resolveColor(AppColors.textMuted))),
                 ],
               ),
             ),
@@ -330,7 +330,7 @@ class _ExportSheetState extends State<_ExportSheet> {
 
   Widget _label(String s) => Text(s,
       style: AppTheme.body(11,
-          weight: FontWeight.w800, color: AppColors.textMuted));
+          weight: FontWeight.w800, color: AppTheme.resolveColor(AppColors.textMuted)));
 
   Widget _rangeChip(String label, _Range r) {
     final on = _range == r;
@@ -340,15 +340,15 @@ class _ExportSheetState extends State<_ExportSheet> {
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: on ? AppColors.terracotta : Colors.white,
+          color: on ? AppTheme.resolveColor(AppColors.terracotta) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border:
-              Border.all(color: on ? AppColors.terracotta : AppColors.border),
+              Border.all(color: on ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(label,
             style: AppTheme.body(12,
                 weight: FontWeight.w800,
-                color: on ? Colors.white : AppColors.text)),
+                color: on ? Colors.white : AppTheme.resolveColor(AppColors.text))),
       ),
     );
   }
@@ -363,10 +363,10 @@ class _ExportSheetState extends State<_ExportSheet> {
             width: 20,
             height: 20,
             decoration: BoxDecoration(
-              color: value ? AppColors.terracotta : Colors.white,
+              color: value ? AppTheme.resolveColor(AppColors.terracotta) : Colors.white,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
-                  color: value ? AppColors.terracotta : AppColors.border),
+                  color: value ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border)),
             ),
             child: value
                 ? const Icon(Icons.check, size: 14, color: Colors.white)
@@ -385,18 +385,18 @@ class _ExportSheetState extends State<_ExportSheet> {
       child: OutlinedButton(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: AppColors.text),
+            Icon(icon, size: 16, color: AppTheme.resolveColor(AppColors.text)),
             const SizedBox(width: 6),
           ],
           Text(label,
               style: AppTheme.body(13,
-                  weight: FontWeight.w700, color: AppColors.text)),
+                  weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.text))),
         ]),
       ),
     );
@@ -412,7 +412,7 @@ class _ExportSheetState extends State<_ExportSheet> {
             style: AppTheme.body(13,
                 weight: FontWeight.w800, color: Colors.white)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.terracotta,
+          backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
           foregroundColor: Colors.white,
           elevation: 0,
           shape:

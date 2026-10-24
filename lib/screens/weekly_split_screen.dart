@@ -147,7 +147,7 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
     final canConfirm = _mode == _SplitMode.even || _isBalanced;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: Column(
           children: [
@@ -171,7 +171,7 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
               'Divide $symbol ${formatMoney(_totalCents / 100)} across '
               "$monthName's $_weekCount weeks.",
               textAlign: TextAlign.center,
-              style: AppTheme.body(11.5, color: AppColors.textMuted),
+              style: AppTheme.body(11.5, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -216,7 +216,7 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: PrimaryButton(
                 label: 'Confirm allocation',
-                color: AppColors.sage,
+                color: AppTheme.resolveColor(AppColors.sage),
                 onPressed: canConfirm ? _confirm : null,
               ),
             ),
@@ -241,7 +241,7 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
       style: AppTheme.body(
         11.5,
         weight: FontWeight.w700,
-        color: ok ? AppColors.sage : AppColors.coral,
+        color: ok ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.coral),
       ),
     );
   }
@@ -254,17 +254,17 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
     final progress = allocated <= 0 ? 0.0 : spent / allocated;
     final hot = widget.budget.alertEnabled &&
     progress >= widget.budget.alertThreshold / 100;
-    final barColor = hot ? AppColors.coral : AppColors.terracotta;
-    final trackColor = hot ? AppColors.coralTint : AppColors.backgroundDeep;
+    final barColor = hot ? AppTheme.resolveColor(AppColors.coral) : AppTheme.resolveColor(AppColors.terracotta);
+    final trackColor = hot ? AppTheme.resolveColor(AppColors.coralTint) : AppTheme.resolveColor(AppColors.backgroundDeep);
     final balance = allocated - spent;
     final month = _shortMonths[_month.month - 1];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Column(
         children: [
@@ -279,7 +279,7 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
                     ),
                     TextSpan(
                       text: '$month ${w.start}–${w.end}',
-                      style: AppTheme.body(11, color: AppColors.textMuted),
+                      style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
                     ),
                   ]),
                 ),
@@ -300,29 +300,29 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
                       FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                     ],
                     onChanged: (_) => setState(() {}),
-                    cursorColor: AppColors.terracotta,
+                    cursorColor: AppTheme.resolveColor(AppColors.terracotta),
                     style: AppTheme.body(12.5, weight: FontWeight.w800),
                     decoration: InputDecoration(
                       isDense: true,
                       prefixText: '$symbol ',
                       prefixStyle:
-                          AppTheme.body(11, color: AppColors.textMuted),
+                          AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
                       filled: true,
-                      fillColor: AppColors.background,
+                      fillColor: AppTheme.resolveColor(AppColors.background),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 8),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: AppColors.border),
+                        borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide:
-                            const BorderSide(color: AppColors.terracotta),
+                            BorderSide(color: AppTheme.resolveColor(AppColors.terracotta)),
                       ),
                     ),
                   ),
@@ -348,24 +348,24 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
                   TextSpan(
                     text: 'Spend: ',
                     style: AppTheme.body(11,
-                        weight: FontWeight.w700, color: AppColors.coral),
+                        weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.coral)),
                   ),
                   TextSpan(
                     text: '$symbol ${formatMoney(spent)}',
                     style: AppTheme.body(11,
-                        weight: FontWeight.w700, color: AppColors.coral),
+                        weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.coral)),
                   ),
                 ])),
                 Text.rich(TextSpan(children: [
                   TextSpan(
                     text: balance >= 0 ? 'Balance: ' : 'Over: ',
                     style: AppTheme.body(11,
-                        weight: FontWeight.w700, color: AppColors.text),
+                        weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.text)),
                   ),
                   TextSpan(
                     text: '$symbol ${formatMoney(balance.abs())}',
                     style: AppTheme.body(11,
-                        weight: FontWeight.w700, color: AppColors.text),
+                        weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.text)),
                   ),
                 ])),
               ],
@@ -396,17 +396,17 @@ class _ModePill extends StatelessWidget {
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppColors.sageTint : AppColors.paper,
+          color: selected ? AppTheme.resolveColor(AppColors.sageTint) : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-              color: selected ? AppColors.sage : AppColors.border),
+              color: selected ? AppTheme.resolveColor(AppColors.sage) : AppTheme.resolveColor(AppColors.border)),
         ),
         child: Text(
           label,
           style: AppTheme.body(
             12,
             weight: FontWeight.w700,
-            color: selected ? AppColors.text : AppColors.textMuted,
+            color: selected ? AppTheme.resolveColor(AppColors.text) : AppTheme.resolveColor(AppColors.textMuted),
           ),
         ),
       ),

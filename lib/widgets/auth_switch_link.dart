@@ -23,7 +23,7 @@ class AuthSwitchLink extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(question, style: AppTheme.body(13, color: AppColors.textMuted)),
+          Text(question, style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted))),
           GestureDetector(
             onTap: onTap,
             child: Text(
@@ -31,7 +31,7 @@ class AuthSwitchLink extends StatelessWidget {
               style: AppTheme.body(
                 13,
                 weight: FontWeight.w800,
-                color: AppColors.terracottaDark,
+                color: AppTheme.resolveColor(AppColors.terracottaDark),
               ),
             ),
           ),

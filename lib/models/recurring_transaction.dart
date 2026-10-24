@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../services/category_store.dart';
 import '../services/preferences_store.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 enum RecurringType { expense, income }
 
@@ -49,42 +51,43 @@ class CategoryStyle {
 CategoryStyle categoryStyleFor(String category) {
   switch (category) {
     case 'Entertainment':
-      return const CategoryStyle(
-          Icons.movie_outlined, AppColors.goldTint, AppColors.gold);
+      return CategoryStyle(
+          Icons.movie_outlined, AppTheme.resolveColor(AppColors.goldTint), AppTheme.resolveColor(AppColors.gold));
     case 'Bills & Utilities':
-      return const CategoryStyle(
-          Icons.lightbulb_outline, AppColors.terracottaTint,
-          AppColors.terracottaDark);
+      return CategoryStyle(
+          Icons.lightbulb_outline, AppTheme.resolveColor(AppColors.terracottaTint),
+          AppTheme.resolveColor(AppColors.terracottaDark));
     case 'Housing':
-      return const CategoryStyle(
-          Icons.home_outlined, AppColors.sageTint, AppColors.sage);
+      return CategoryStyle(
+          Icons.home_outlined, AppTheme.resolveColor(AppColors.sageTint), AppTheme.resolveColor(AppColors.sage));
     case 'Food & Drink':
-      return const CategoryStyle(
-          Icons.restaurant_outlined, AppColors.coralTint, AppColors.coral);
+      return CategoryStyle(
+          Icons.restaurant_outlined, AppTheme.resolveColor(AppColors.coralTint), AppTheme.resolveColor(AppColors.coral));
     case 'Shopping':
-      return const CategoryStyle(Icons.shopping_bag_outlined,
-          AppColors.terracottaTint, AppColors.terracottaDark);
+      return CategoryStyle(Icons.shopping_bag_outlined,
+          AppTheme.resolveColor(AppColors.terracottaTint), AppTheme.resolveColor(AppColors.terracottaDark));
     case 'Transport':
-      return const CategoryStyle(Icons.directions_bus_outlined,
-          AppColors.sageTint, AppColors.sage);
+      return CategoryStyle(Icons.directions_bus_outlined,
+          AppTheme.resolveColor(AppColors.sageTint), AppTheme.resolveColor(AppColors.sage));
     case 'Education':
-      return const CategoryStyle(
-          Icons.school_outlined, AppColors.goldTint, AppColors.gold);
+      return CategoryStyle(
+          Icons.school_outlined, AppTheme.resolveColor(AppColors.goldTint), AppTheme.resolveColor(AppColors.gold));
     case 'Health':
-      return const CategoryStyle(
-          Icons.favorite_border, AppColors.coralTint, AppColors.coral);
+      return CategoryStyle(
+          Icons.favorite_border, AppTheme.resolveColor(AppColors.coralTint), AppTheme.resolveColor(AppColors.coral));
     case 'Insurance':
-      return const CategoryStyle(Icons.shield_outlined,
-          AppColors.terracottaTint, AppColors.terracottaDark);
+      return CategoryStyle(Icons.shield_outlined,
+          AppTheme.resolveColor(AppColors.terracottaTint), AppTheme.resolveColor(AppColors.terracottaDark));
     case 'Salary':
     case 'Allowance':
     case 'Scholarship':
     case 'Freelance':
-      return const CategoryStyle(Icons.account_balance_wallet_outlined,
-          AppColors.sageTint, AppColors.sage);
+      return CategoryStyle(Icons.account_balance_wallet_outlined,
+          AppTheme.resolveColor(AppColors.sageTint), AppTheme.resolveColor(AppColors.sage));
     default:
-      return const CategoryStyle(Icons.sell_outlined,
-          AppColors.backgroundDeep, AppColors.textMuted);
+      // Any other category: use the icon chosen on the Category page.
+      return CategoryStyle(CategoryStore.instance.iconFor(category),
+          AppTheme.resolveColor(AppColors.backgroundDeep), AppTheme.resolveColor(AppColors.textMuted));
   }
 }
 

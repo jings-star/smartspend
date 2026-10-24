@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'dashboard_data.dart';
 
 // ---------------------------------------------------------------------------
@@ -51,13 +52,13 @@ class _BarPainter extends CustomPainter {
     maxV *= 1.05;
 
     final base = Paint()
-      ..color = AppColors.border
+      ..color = AppTheme.resolveColor(AppColors.border)
       ..strokeWidth = 1;
     canvas.drawLine(Offset(0, chartH), Offset(size.width, chartH), base);
 
     final groupW = size.width / data.length;
-    final incomePaint = Paint()..color = AppColors.sage;
-    final expensePaint = Paint()..color = AppColors.terracotta;
+    final incomePaint = Paint()..color = AppTheme.resolveColor(AppColors.sage);
+    final expensePaint = Paint()..color = AppTheme.resolveColor(AppColors.terracotta);
     const gap = 3.0;
 
     for (var i = 0; i < data.length; i++) {
@@ -70,7 +71,7 @@ class _BarPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: labels[i],
-          style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 10, color: AppTheme.resolveColor(AppColors.textMuted)),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -107,12 +108,12 @@ class ChartLegend extends StatelessWidget {
               decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 5),
           Text(t,
-              style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+              style: TextStyle(fontSize: 10, color: AppTheme.resolveColor(AppColors.textMuted))),
         ]);
     return Row(children: [
-      dot(AppColors.sage, 'Income'),
+      dot(AppTheme.resolveColor(AppColors.sage), 'Income'),
       const SizedBox(width: 14),
-      dot(AppColors.terracotta, 'Expenses'),
+      dot(AppTheme.resolveColor(AppColors.terracotta), 'Expenses'),
     ]);
   }
 }
@@ -147,7 +148,7 @@ class _PiePainter extends CustomPainter {
     final rect = Offset.zero & size;
     if (total <= 0) {
       canvas.drawCircle(rect.center, size.width / 2,
-          Paint()..color = AppColors.border);
+          Paint()..color = AppTheme.resolveColor(AppColors.border));
       return;
     }
     var start = -math.pi / 2;
@@ -181,13 +182,13 @@ class HealthRing extends StatelessWidget {
         CustomPaint(size: Size(size, size), painter: _RingPainter(score / 100)),
         Column(mainAxisSize: MainAxisSize.min, children: [
           Text('$score',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 15,
                   height: 1,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.text)),
-          const Text('/100',
-              style: TextStyle(fontSize: 7, color: AppColors.textMuted)),
+                  color: AppTheme.resolveColor(AppColors.text))),
+          Text('/100',
+              style: TextStyle(fontSize: 7, color: AppTheme.resolveColor(AppColors.textMuted))),
         ]),
       ]),
     );
@@ -206,12 +207,12 @@ class _RingPainter extends CustomPainter {
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = AppColors.border;
+      ..color = AppTheme.resolveColor(AppColors.border);
     final arc = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = AppColors.sage;
+      ..color = AppTheme.resolveColor(AppColors.sage);
     canvas.drawArc(rect, 0, 2 * math.pi, false, track);
     canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * value.clamp(0, 1), false, arc);
   }

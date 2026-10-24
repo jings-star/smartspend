@@ -40,7 +40,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final result = await showCategoryFormSheet(
       context,
       initialName: category?.name,
-      initialIcon: category?.icon,
+      initialEmoji: category == null ? null : _store.emojiFor(category.name),
       isDuplicate: (name) => categories.any(
         (item) =>
             item != category && item.name.toLowerCase() == name.toLowerCase(),
@@ -50,9 +50,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
     if (!mounted || result == null) return;
 
     if (category == null) {
-      _store.add(isExpense, result.name, result.icon);
+      _store.add(isExpense, result.name, result.emoji);
     } else {
-      _store.update(category, result.name, result.icon);
+      _store.update(category, result.name, result.emoji);
     }
     setState(() {});
 
@@ -77,7 +77,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: Column(
           children: [
@@ -94,6 +94,38 @@ class _CategoryScreenState extends State<CategoryScreen> {
                       child: RoundBackButton(),
                     ),
                     Text('Categories', style: AppTheme.heading(17)),
+                    // Add category button (top right)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: GestureDetector(
+                        onTap: () => showCategoryDialog(),
+                        child: Container(
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.resolveColor(AppColors.paper),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                                color: AppTheme.resolveColor(AppColors.terracotta)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.add,
+                                  size: 16,
+                                  color: AppTheme.resolveColor(AppColors.terracotta)),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Add',
+                                style: AppTheme.body(12.5,
+                                    weight: FontWeight.w700,
+                                    color: AppTheme.resolveColor(AppColors.terracotta)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -107,7 +139,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: Colors.white70,
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Row(
@@ -136,13 +168,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
             // Category list
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFFDFA),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                       borderRadius: BorderRadius.circular(19),
                     ),
                     child: categories.isEmpty
@@ -160,34 +192,11 @@ class _CategoryScreenState extends State<CategoryScreen> {
               ),
             ),
 
-            // Add category button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: OutlinedButton(
-                  onPressed: () => showCategoryDialog(),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.terracotta,
-                    side: const BorderSide(color: AppColors.terracotta),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                  child: const Text(
-                    '+ Add category',
-                    style: TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ),
-            ),
-
             // Bottom navigation
             Container(
               height: 66,
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: AppColors.border)),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: AppTheme.resolveColor(AppColors.border))),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -217,13 +226,13 @@ class _CategoryScreenState extends State<CategoryScreen> {
         child: Container(
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColors.terracotta : Colors.transparent,
+            color: selected ? AppTheme.resolveColor(AppColors.terracotta) : Colors.transparent,
             borderRadius: BorderRadius.circular(22),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.white : AppColors.terracotta,
+              color: selected ? Colors.white : AppTheme.resolveColor(AppColors.terracotta),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -237,8 +246,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
     final count = _count(category.name);
     return Container(
       height: 64,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.border, width: 0.8)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppTheme.resolveColor(AppColors.border), width: 0.8)),
       ),
       child: Row(
         children: [
@@ -249,7 +258,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
               color: const Color(0xFFF0E4D0),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(category.icon, color: AppColors.terracotta, size: 20),
+            alignment: Alignment.center,
+            child: Text(_store.emojiFor(category.name),
+                style: const TextStyle(fontSize: 20)),
           ),
           const SizedBox(width: 10),
 
@@ -268,8 +279,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
                       category.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.text,
+                      style: TextStyle(
+                        color: AppTheme.resolveColor(AppColors.text),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -318,7 +329,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
             Icon(
               icon,
               size: 21,
-              color: selected ? AppColors.terracotta : const Color(0xFFB3A58F),
+              color: selected ? AppTheme.resolveColor(AppColors.terracotta) : const Color(0xFFB3A58F),
             ),
             const SizedBox(height: 3),
             Text(
@@ -326,7 +337,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
               style: TextStyle(
                 fontSize: 10,
                 color: selected
-                    ? AppColors.terracotta
+                    ? AppTheme.resolveColor(AppColors.terracotta)
                     : const Color(0xFF9C8E7B),
               ),
             ),

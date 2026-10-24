@@ -127,7 +127,7 @@ class _Header extends StatelessWidget {
                   style: AppTheme.body(
                     13,
                     weight: FontWeight.w700,
-                    color: AppColors.terracottaDark,
+                    color: AppTheme.resolveColor(AppColors.terracottaDark),
                   ),
                 ),
               ),
@@ -155,29 +155,29 @@ class _MethodsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.paper,
+      color: AppTheme.resolveColor(AppColors.paper),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: Column(
         children: [
           for (var i = 0; i < methods.length; i++) ...[
             if (i > 0)
-              const Divider(
+              Divider(
                 height: 1,
                 thickness: 1,
                 indent: 16,
                 endIndent: 16,
-                color: AppColors.border,
+                color: AppTheme.resolveColor(AppColors.border),
               ),
             Dismissible(
               key: ValueKey(methods[i].id),
               direction: DismissDirection.endToStart, // swipe left
               onDismissed: (_) => onDelete(methods[i]),
               background: Container(
-                color: AppColors.coral,
+                color: AppTheme.resolveColor(AppColors.coral),
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 22),
                 child: const Icon(Icons.delete_outline, color: Colors.white),
@@ -212,7 +212,7 @@ class _MethodRow extends StatelessWidget {
 
     // Material gives the row a solid background (needed while swiping).
     return Material(
-      color: AppColors.paper,
+      color: AppTheme.resolveColor(AppColors.paper),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -247,29 +247,29 @@ class _MethodRow extends StatelessWidget {
                           style: AppTheme.body(14, weight: FontWeight.w700),
                         ),
                         if (method.isDefault)
-                          const _Chip(
+                          _Chip(
                             label: 'Default',
-                            background: AppColors.terracottaTint,
-                            color: AppColors.terracottaDark,
+                            background: AppTheme.resolveColor(AppColors.terracottaTint),
+                            color: AppTheme.resolveColor(AppColors.terracottaDark),
                           ),
                         if (method.isOverLimit)
-                          const _Chip(
+                          _Chip(
                             label: 'Over limit',
-                            background: AppColors.coralTint,
-                            color: AppColors.coral,
+                            background: AppTheme.resolveColor(AppColors.coralTint),
+                            color: AppTheme.resolveColor(AppColors.coral),
                           )
                         else if (method.isNearLimit)
-                          const _Chip(
+                          _Chip(
                             label: 'Near limit',
-                            background: AppColors.coralTint,
-                            color: AppColors.coral,
+                            background: AppTheme.resolveColor(AppColors.coralTint),
+                            color: AppTheme.resolveColor(AppColors.coral),
                           ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _subtitle,
-                      style: AppTheme.body(11.5, color: AppColors.textMuted),
+                      style: AppTheme.body(11.5, color: AppTheme.resolveColor(AppColors.textMuted)),
                     ),
                   ],
                 ),
@@ -281,8 +281,8 @@ class _MethodRow extends StatelessWidget {
                   13,
                   weight: FontWeight.w800,
                   color: method.isIncome
-                      ? AppColors.sage
-                      : AppColors.terracottaDark,
+                      ? AppTheme.resolveColor(AppColors.sage)
+                      : AppTheme.resolveColor(AppColors.terracottaDark),
                 ),
               ),
             ],
@@ -340,14 +340,14 @@ class _SpendShareCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.paper,
+        color: AppTheme.resolveColor(AppColors.paper),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
       ),
       child: spending.isEmpty
           ? Text(
               'No spending recorded yet.',
-              style: AppTheme.body(13, color: AppColors.textMuted),
+              style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
             )
           : Column(
               children: [
@@ -386,7 +386,7 @@ class _ShareBar extends StatelessWidget {
             ),
             Text(
               '${(share * 100).round()}%',
-              style: AppTheme.body(12, color: AppColors.textMuted),
+              style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
           ],
         ),
@@ -417,7 +417,7 @@ class _EmptyState extends StatelessWidget {
           Text(
             'Add a card, e-wallet, bank or cash to start tracking.',
             textAlign: TextAlign.center,
-            style: AppTheme.body(13, color: AppColors.textMuted),
+            style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
           ),
           const SizedBox(height: 24),
           PrimaryButton(label: 'Add payment method', onPressed: onAdd),

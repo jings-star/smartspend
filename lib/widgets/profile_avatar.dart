@@ -29,11 +29,11 @@ class ProfileAvatar extends StatelessWidget {
 
   Widget _initialBox() {
     return Container(
-      color: AppColors.backgroundDeep,
+      color: AppTheme.resolveColor(AppColors.backgroundDeep),
       alignment: Alignment.center,
       child: Text(
         initial,
-        style: AppTheme.heading(size * 0.36, color: AppColors.terracottaDark),
+        style: AppTheme.heading(size * 0.36, color: AppTheme.resolveColor(AppColors.terracottaDark)),
       ),
     );
   }
@@ -74,8 +74,8 @@ class ProfileAvatar extends StatelessWidget {
               child: Container(
                 width: 22,
                 height: 22,
-                decoration: const BoxDecoration(
-                  color: AppColors.terracotta,
+                decoration: BoxDecoration(
+                  color: AppTheme.resolveColor(AppColors.terracotta),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(

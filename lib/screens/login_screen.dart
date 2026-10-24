@@ -99,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Text(
                         'Sign in to keep tracking your spending.',
                         textAlign: TextAlign.center,
-                        style: AppTheme.body(13, color: AppColors.textMuted),
+                        style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
                       ),
                       const SizedBox(height: 32),
                       AppTextField(
@@ -136,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: AppTheme.body(
                               13,
                               weight: FontWeight.w700,
-                              color: AppColors.terracottaDark,
+                              color: AppTheme.resolveColor(AppColors.terracottaDark),
                             ),
                           ),
                         ),

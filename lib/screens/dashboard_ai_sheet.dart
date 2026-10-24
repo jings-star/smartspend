@@ -156,7 +156,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.border,
+                color: AppTheme.resolveColor(AppColors.border),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -178,14 +178,14 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                     Text('Smart Finance Assistant',
                         style: AppTheme.body(13, weight: FontWeight.w800)),
                     Text("Answers based on this month's data",
-                        style: AppTheme.body(11, color: AppColors.textMuted)),
+                        style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted))),
                   ],
                 ),
               ),
               GestureDetector(
                 onTap: () => Navigator.pop(context),
-                child: const Icon(Icons.close,
-                    size: 20, color: AppColors.textMuted),
+                child: Icon(Icons.close,
+                    size: 20, color: AppTheme.resolveColor(AppColors.textMuted)),
               ),
             ]),
             const SizedBox(height: 12),
@@ -208,9 +208,9 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     alignment: Alignment.centerLeft,
                     decoration: BoxDecoration(
-                      color: AppColors.paper,
+                      color: AppTheme.resolveColor(AppColors.paper),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
+                      border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
                     ),
                     child: Row(children: [
                       Container(
@@ -271,7 +271,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
             BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: m.isUser ? AppColors.terracotta : _lavender,
+          color: m.isUser ? AppTheme.resolveColor(AppColors.terracotta) : _lavender,
           borderRadius: BorderRadius.circular(14),
         ),
         child: m.isUser
@@ -294,7 +294,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                               weight: FontWeight.w800, color: _purple)),
                     TextSpan(
                         text: p.$2,
-                        style: AppTheme.body(12, color: AppColors.text)),
+                        style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.text))),
                   ],
                 ],
               ])),

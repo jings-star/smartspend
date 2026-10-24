@@ -181,7 +181,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
   TextStyle get _capsStyle => AppTheme.body(
         11,
         weight: FontWeight.w700,
-        color: AppColors.textMuted,
+        color: AppTheme.resolveColor(AppColors.textMuted),
       ).copyWith(letterSpacing: 0.6);
 
   OutlineInputBorder _border(Color color) {
@@ -198,19 +198,19 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: AppTheme.body(14, color: AppColors.textFaint),
+      hintStyle: AppTheme.body(14, color: AppTheme.resolveColor(AppColors.textFaint)),
       helperText: helper,
-      helperStyle: AppTheme.body(11.5, color: AppColors.textMuted),
+      helperStyle: AppTheme.body(11.5, color: AppTheme.resolveColor(AppColors.textMuted)),
       filled: true,
-      fillColor: AppColors.paper,
+      fillColor: AppTheme.resolveColor(AppColors.paper),
       contentPadding: const EdgeInsets.symmetric(vertical: 16),
-      prefixIcon: Icon(icon, size: 20, color: AppColors.terracottaDark),
-      border: _border(AppColors.border),
-      enabledBorder: _border(AppColors.border),
-      focusedBorder: _border(AppColors.terracotta),
-      errorBorder: _border(AppColors.coral),
-      focusedErrorBorder: _border(AppColors.coral),
-      errorStyle: AppTheme.body(12, color: AppColors.coral),
+      prefixIcon: Icon(icon, size: 20, color: AppTheme.resolveColor(AppColors.terracottaDark)),
+      border: _border(AppTheme.resolveColor(AppColors.border)),
+      enabledBorder: _border(AppTheme.resolveColor(AppColors.border)),
+      focusedBorder: _border(AppTheme.resolveColor(AppColors.terracotta)),
+      errorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+      focusedErrorBorder: _border(AppTheme.resolveColor(AppColors.coral)),
+      errorStyle: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.coral)),
     );
   }
 
@@ -236,7 +236,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
         controller: _holderController,
         textCapitalization: TextCapitalization.words,
         style: AppTheme.body(14),
-        cursorColor: AppColors.terracotta,
+        cursorColor: AppTheme.resolveColor(AppColors.terracotta),
         decoration: _decoration(hint: 'Full name', icon: Icons.person_outline),
         validator: (v) => PaymentValidators.notEmpty(v, 'Please enter the name'),
       ),
@@ -250,8 +250,8 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
         // ignore: deprecated_member_use
         value: _bankName,
         isExpanded: true,
-        icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted),
-        dropdownColor: AppColors.paper,
+        icon: Icon(Icons.keyboard_arrow_down, color: AppTheme.resolveColor(AppColors.textMuted)),
+        dropdownColor: AppTheme.resolveColor(AppColors.paper),
         style: AppTheme.body(14),
         decoration: _decoration(
           hint: 'Select bank',
@@ -279,7 +279,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
         style: AppTheme.body(14),
-        cursorColor: AppColors.terracotta,
+        cursorColor: AppTheme.resolveColor(AppColors.terracotta),
         decoration: _decoration(
           hint: 'e.g. 500',
           icon: Icons.flag_outlined,
@@ -301,7 +301,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
               controller: _walletController,
               textCapitalization: TextCapitalization.words,
               style: AppTheme.body(14),
-              cursorColor: AppColors.terracotta,
+              cursorColor: AppTheme.resolveColor(AppColors.terracotta),
               decoration: _decoration(
                 hint: "e.g. Touch 'n Go",
                 icon: Icons.account_balance_wallet_outlined,
@@ -327,7 +327,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
                 CardNumberFormatter(),
               ],
               style: AppTheme.body(14),
-              cursorColor: AppColors.terracotta,
+              cursorColor: AppTheme.resolveColor(AppColors.terracotta),
               decoration: _decoration(
                 hint: oldLast4 != null
                     ? '•••• •••• •••• $oldLast4'
@@ -359,7 +359,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
             padding: const EdgeInsets.only(bottom: 16),
             child: Text(
               'Cash needs no extra details.',
-              style: AppTheme.body(13, color: AppColors.textMuted),
+              style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
             ),
           ),
         ];
@@ -412,14 +412,14 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
 
                 PrimaryButton(
                   label: _isEditing ? 'Save changes' : 'Add payment method',
-                  color: AppColors.sage,
+                  color: AppTheme.resolveColor(AppColors.sage),
                   loading: _saving,
                   onPressed: _save,
                 ),
                 const SizedBox(height: 10),
                 PrimaryButton(
                   label: 'Cancel',
-                  color: AppColors.coral,
+                  color: AppTheme.resolveColor(AppColors.coral),
                   onPressed: _saving ? null : () => Navigator.pop(context),
                 ),
               ],
@@ -453,13 +453,13 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: AppColors.coralTint,
+                    color: AppTheme.resolveColor(AppColors.coralTint),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.delete_outline,
                     size: 20,
-                    color: AppColors.coral,
+                    color: AppTheme.resolveColor(AppColors.coral),
                   ),
                 ),
               ),
@@ -483,7 +483,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
               const SizedBox(height: 2),
               Text(
                 'Use this for future payments',
-                style: AppTheme.body(11.5, color: AppColors.textMuted),
+                style: AppTheme.body(11.5, color: AppTheme.resolveColor(AppColors.textMuted)),
               ),
             ],
           ),
@@ -494,8 +494,8 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
           thumbColor: WidgetStateProperty.all(Colors.white),
           trackColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? AppColors.terracotta
-                : AppColors.border,
+                ? AppTheme.resolveColor(AppColors.terracotta)
+                : AppTheme.resolveColor(AppColors.border),
           ),
           trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
         ),
@@ -526,10 +526,10 @@ class _TypeChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? AppColors.terracottaTint : AppColors.paper,
+          color: selected ? AppTheme.resolveColor(AppColors.terracottaTint) : AppTheme.resolveColor(AppColors.paper),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? AppColors.terracotta : AppColors.border,
+            color: selected ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border),
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -551,7 +551,7 @@ class _TypeChip extends StatelessWidget {
               style: AppTheme.body(
                 11,
                 weight: FontWeight.w700,
-                color: selected ? AppColors.terracottaDark : AppColors.textMuted,
+                color: selected ? AppTheme.resolveColor(AppColors.terracottaDark) : AppTheme.resolveColor(AppColors.textMuted),
               ),
             ),
           ],

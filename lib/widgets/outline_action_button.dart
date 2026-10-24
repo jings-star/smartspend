@@ -26,7 +26,7 @@ class OutlineActionButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.paper,
+          backgroundColor: AppTheme.resolveColor(AppColors.paper),
           side: BorderSide(color: borderColor),
           shape: const StadiumBorder(),
         ),
