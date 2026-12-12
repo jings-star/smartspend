@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
-/// A short, friendly error message the screens can show as it is.
 class AuthException implements Exception {
   final String message;
 
@@ -12,9 +12,7 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
-/// Talks to Firebase Authentication (the "ID card office") and saves each
-/// user's profile in Firestore (users / {user id}).
-/// The screens call these same functions as before, so they do not change.
+
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
@@ -27,7 +25,6 @@ class AuthService {
         email: email,
         password: password,
       );
-      // Accounts made before the profile existed get one now.
       final user = credential.user;
       if (user != null) await _saveProfile(user);
     } on FirebaseAuthException catch (e) {
@@ -48,61 +45,74 @@ class AuthService {
       final user = credential.user;
       if (user == null) return;
 
-      // Save the name on the new account.
       await user.updateDisplayName(name);
 
-      // Save the profile in Firestore (your USERS table).
       await _saveProfile(user, name: name);
     } on FirebaseAuthException catch (e) {
       throw AuthException(_friendlyMessage(e));
     }
   }
 
-  /// Logs in with a Google account (no extra package needed).
-  /// Returns true when signed in, false if the user closed the window.
-  Future<bool> signInWithGoogle() async {
+bool _googleReady = false;
+
+Future<bool> signInWithGoogle() async {
+  try {
+    if (!_googleReady) {
+      await GoogleSignIn.instance.initialize(
+        serverClientId: '550334270761-lb0c6ug8f2t4lab7hvov8cjr4g807iqe.apps.googleusercontent.com',
+      );
+      _googleReady = true;
+    }
+
+    final googleUser = await GoogleSignIn.instance.authenticate();
+    final idToken = googleUser.authentication.idToken;
+
+    final credential = await _auth.signInWithCredential(
+      GoogleAuthProvider.credential(idToken: idToken),
+    );
+
+    final user = credential.user;
+    if (user != null) await _saveProfile(user);
+    return true;
+  } on GoogleSignInException catch (e) {
+    if (e.code == GoogleSignInExceptionCode.canceled) return false;
+    throw AuthException('Google sign-in failed. Please try again.');
+  } on FirebaseAuthException catch (e) {
+    throw AuthException(_friendlyMessage(e));
+  }
+}
+
+  Future<bool> emailExists(String email) async {
+    final trimmed = email.trim();
+    final lower = trimmed.toLowerCase();
     try {
-      final provider = GoogleAuthProvider();
-
-      // Chrome opens a popup. A phone opens the browser and comes back.
-      final credential = kIsWeb
-          ? await _auth.signInWithPopup(provider)
-          : await _auth.signInWithProvider(provider);
-
-      // Make sure this user has a profile document (first time only).
-      final user = credential.user;
-      if (user != null) await _saveProfile(user);
+      final result = await FirebaseFirestore.instance
+          .collection('users')
+          .where('email', whereIn: {trimmed, lower}.toList())
+          .limit(1)
+          .get();
+      return result.docs.isNotEmpty;
+    } catch (e) {
+      debugPrint('Could not check the email: $e');
       return true;
-    } on FirebaseAuthException catch (e) {
-      // The user just closed the window: not an error.
-      const cancelled = {
-        'popup-closed-by-user',
-        'cancelled-popup-request',
-        'canceled',
-        'web-context-canceled',
-        'web-context-cancelled',
-      };
-      if (cancelled.contains(e.code)) return false;
-      throw AuthException(_friendlyMessage(e));
     }
   }
 
-  /// Sends a password reset link to [email].
-  /// If the email is not registered we still act as if it worked, so nobody
-  /// can use this screen to find out which emails have accounts.
   Future<void> sendPasswordReset({required String email}) async {
+    const notFound = 'No account found with this email.';
+
+    if (!await emailExists(email)) throw AuthException(notFound);
+
     try {
-      await _auth.sendPasswordResetEmail(email: email);
+      await _auth.sendPasswordResetEmail(email: email.trim());
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found') return;
+      if (e.code == 'user-not-found') throw AuthException(notFound);
       throw AuthException(_friendlyMessage(e));
     }
   }
 
   Future<void> signOut() => _auth.signOut();
 
-  /// Creates  users / {uid}  with the user's details, only if it does not
-  /// exist yet. If saving fails, login still works (we just print the reason).
   Future<void> _saveProfile(User user, {String? name}) async {
     try {
       final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
@@ -121,9 +131,7 @@ class AuthService {
     }
   }
 
-  /// Turns Firebase's error codes into normal sentences.
   String _friendlyMessage(FirebaseAuthException e) {
-    // The real reason is printed in the Debug Console to help you fix problems.
     debugPrint('Firebase Auth error code: ${e.code}');
 
     switch (e.code) {

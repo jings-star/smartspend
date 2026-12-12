@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/budget.dart';
@@ -5,9 +6,7 @@ import '../services/budget_assistant_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Opens the Budget Assistant chat.
-///
-///   showBudgetAssistantSheet(context, budgets: store.items);
+
 Future<void> showBudgetAssistantSheet(
   BuildContext context, {
   required List<Budget> budgets,
@@ -89,7 +88,8 @@ class _AssistantSheetState extends State<_AssistantSheet> {
     try {
       final answer = await _service.ask(List.of(_turns), widget.budgets);
       reply = ChatTurn(fromUser: false, text: answer);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Budget assistant error: $e');
       reply = const ChatTurn(
         fromUser: false,
         isError: true,
@@ -186,7 +186,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                     const SizedBox(height: 2),
                     Text(
                       _service.isConfigured
-                          ? 'AI · POWERED BY CLAUDE'
+                          ? 'AI · POWERED BY GEMINI'
                           : 'SMART TIPS · OFFLINE MODE',
                       style: AppTheme.body(9.5,
                           weight: FontWeight.w700,

@@ -6,14 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/transaction_item.dart';
 
-/// Keeps all transactions in ONE place.
-///
-///   Guest (not logged in) -> kept in MEMORY (gone when the app closes)
-///   Logged in             -> saved in Firestore:
-///                            users / {user id} / transactions / {id}
-///
-/// Every user has their own drawer, so a new account starts EMPTY and can
-/// only ever see its own data.
+
 class TransactionRepository extends ChangeNotifier {
   TransactionRepository._() {
     // Whenever someone logs in or out, switch to the right data.
@@ -49,7 +42,6 @@ class TransactionRepository extends ChangeNotifier {
   // READ
   // ----------------------------------------------------------------
 
-  /// The transactions of whoever is using the app right now.
   List<TransactionItem> get items =>
       List.unmodifiable(_loggedIn ? _cloudItems : _guestItems);
 
@@ -57,11 +49,10 @@ class TransactionRepository extends ChangeNotifier {
     _subscription?.cancel();
     _subscription = null;
 
-    // Forget the previous user's data right away (so nobody sees it).
     _cloudItems = [];
     notifyListeners();
 
-    if (user == null) return; // logged out: guest memory is used again
+    if (user == null) return;
 
     _subscription = _collectionFor(user.uid).snapshots().listen(
       (snapshot) {
@@ -79,11 +70,49 @@ class TransactionRepository extends ChangeNotifier {
   // CREATE
   // ----------------------------------------------------------------
 
+  /// The next [count] ids in the format tx0001, tx0002, tx0003 ...
+  /// Continues after the highest number already used. Old time-based ids and
+  /// recurring ids (rec_...) are ignored. Call right before saving.
+  List<String> nextIds(int count) {
+    final start = _maxNumber(items.map((t) => t.id));
+    return [for (var i = 1; i <= count; i++) _formatId(start + i)];
+  }
+
+  static final _idPattern = RegExp(r'^tx(\d+)$');
+
+  static int _maxNumber(Iterable<String> ids) {
+    var max = 0;
+    for (final id in ids) {
+      final m = _idPattern.firstMatch(id);
+      if (m == null) continue;
+      final n = int.parse(m.group(1)!);
+      if (n > max) max = n;
+    }
+    return max;
+  }
+
+  static String _formatId(int n) => 'tx${n.toString().padLeft(4, '0')}';
+
+  static TransactionItem _withId(TransactionItem t, String id) =>
+      t.copyWith(id: id);
+
+  /// True when a saved document is the very same transaction as [t]
+  /// (so a retried migration does not add it twice).
+  static bool _sameRecord(Map<String, dynamic> doc, TransactionItem t) {
+    final date = doc['date'];
+    return (doc['amount'] as num?)?.toDouble() == t.amount &&
+        ((doc['notes'] ?? doc['title']) as String? ?? '') == t.title &&
+        date is Timestamp &&
+        date.toDate().isAtSameMomentAs(t.date);
+  }
+
   Future<void> addAll(List<TransactionItem> newItems) async {
     if (newItems.isEmpty) return;
 
     if (!_loggedIn) {
-      _guestItems.addAll(newItems);
+      // Same id = same transaction (e.g. a recurring bill): never add it twice.
+      final known = _guestItems.map((t) => t.id).toSet();
+      _guestItems.addAll(newItems.where((t) => known.add(t.id)));
       notifyListeners();
       return;
     }
@@ -125,6 +154,44 @@ class TransactionRepository extends ChangeNotifier {
   // DELETE
   // ----------------------------------------------------------------
 
+  /// Like [replace], but for a split transaction: [oldIds] are ALL its lines
+  /// (they are removed), [newItems] are what takes their place.
+  Future<void> replaceMany(
+      List<String> oldIds, List<TransactionItem> newItems) async {
+    if (!_loggedIn) {
+      final first = _guestItems.indexWhere((t) => oldIds.contains(t.id));
+      if (first == -1) return;
+      _guestItems.removeWhere((t) => oldIds.contains(t.id));
+      _guestItems.insertAll(first.clamp(0, _guestItems.length), newItems);
+      notifyListeners();
+      return;
+    }
+
+    final keep = newItems.map((t) => t.id).toSet();
+    final batch = _db.batch();
+    for (final id in oldIds) {
+      if (!keep.contains(id)) batch.delete(_collection.doc(id));
+    }
+    for (final item in newItems) {
+      batch.set(_collection.doc(item.id), _toDocument(item));
+    }
+    await batch.commit();
+  }
+
+  /// Deletes every line of a split transaction in one go.
+  Future<void> deleteMany(List<String> ids) async {
+    if (!_loggedIn) {
+      _guestItems.removeWhere((t) => ids.contains(t.id));
+      notifyListeners();
+      return;
+    }
+    final batch = _db.batch();
+    for (final id in ids) {
+      batch.delete(_collection.doc(id));
+    }
+    await batch.commit();
+  }
+
   Future<void> delete(String id) async {
     if (!_loggedIn) {
       _guestItems.removeWhere((t) => t.id == id);
@@ -141,10 +208,57 @@ class TransactionRepository extends ChangeNotifier {
   /// Copies the guest's transactions into the account that just logged in,
   /// then clears the guest memory. Safe to call many times: with nothing to
   /// copy it does nothing, and saving the same id twice never duplicates.
+  /// Points guest transactions at a payment method's new id (see
+  /// PaymentRepository.migrateGuestData). Call before migrateGuestData().
+  void remapGuestPaymentIds(Map<String, String> remap) {
+    if (remap.isEmpty) return;
+    for (var i = 0; i < _guestItems.length; i++) {
+      final t = _guestItems[i];
+      final to = remap[t.paymentMethodId];
+      if (to == null) continue;
+      _guestItems[i] = t.copyWith(paymentMethodId: to);
+    }
+  }
+
   Future<void> migrateGuestData() async {
     if (!_loggedIn || _guestItems.isEmpty) return;
 
-    final guestItems = List<TransactionItem>.of(_guestItems);
+    final rawGuestItems = List<TransactionItem>.of(_guestItems);
+
+    // Guest ids (tx0001...) can clash with ids the account already has.
+    // Saving over them would erase the account's transaction, so a guest item
+    // that clashes with a DIFFERENT saved transaction gets the next free id.
+    final cloudDocs = {
+      for (final d in (await _collection.get()).docs) d.id: d.data(),
+    };
+    var n = _maxNumber([...cloudDocs.keys, ...rawGuestItems.map((t) => t.id)]);
+    // A guest split group whose id the account already uses would merge with
+    // that group, so it gets a new group id (unless it was already saved).
+    final cloudGroups = {
+      for (final d in cloudDocs.values)
+        if (d['splitGroupId'] is String) d['splitGroupId'] as String,
+    };
+    final groupMap = <String, String>{};
+    for (final g in rawGuestItems.map((t) => t.splitGroupId).whereType<String>().toSet()) {
+      final alreadySaved = rawGuestItems.any((t) =>
+          t.splitGroupId == g &&
+          cloudDocs[t.id] != null &&
+          _sameRecord(cloudDocs[t.id]!, t));
+      if (!alreadySaved && cloudGroups.contains(g)) groupMap[g] = _formatId(++n);
+    }
+
+    final guestItems = <TransactionItem>[];
+    for (final original in rawGuestItems) {
+      final item = groupMap.containsKey(original.splitGroupId)
+          ? original.copyWith(splitGroupId: groupMap[original.splitGroupId])
+          : original;
+      final saved = cloudDocs[item.id];
+      if (saved == null || _sameRecord(saved, item)) {
+        guestItems.add(item);
+      } else {
+        guestItems.add(_withId(item, _formatId(++n)));
+      }
+    }
 
     // Firestore allows up to 500 writes per batch, so we save in chunks.
     for (var start = 0; start < guestItems.length; start += 400) {
@@ -173,7 +287,10 @@ class TransactionRepository extends ChangeNotifier {
       'type': item.type.name, // 'income' or 'expense'
       'date': Timestamp.fromDate(item.date),
       'paymentMethod': item.paymentMethod,
+      'paymentMethodId': item.paymentMethodId,
       'receiptPath': item.receiptPath,
+      'splitGroupId': item.splitGroupId,
+      'splitTitle': item.splitTitle,
     };
   }
 
@@ -187,7 +304,10 @@ class TransactionRepository extends ChangeNotifier {
       type: map['type'] == 'income' ? TxType.income : TxType.expense,
       date: rawDate is Timestamp ? rawDate.toDate() : DateTime.now(),
       paymentMethod: map['paymentMethod'] as String? ?? '',
+      paymentMethodId: map['paymentMethodId'] as String?,
       receiptPath: map['receiptPath'] as String?,
+      splitGroupId: map['splitGroupId'] as String?,
+      splitTitle: map['splitTitle'] as String?,
     );
   }
 }

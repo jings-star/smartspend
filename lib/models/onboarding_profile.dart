@@ -1,18 +1,17 @@
-/// The answers from the first-time questions.
-/// They are saved as the user's DEFAULTS (role, income types, habits, goal).
+
 class OnboardingProfile {
   final bool completed;
-  final String role; // 'Student' or 'Working Adult'
-  final List<String> incomeTypes; // e.g. ['Allowance', 'Part-time job']
-  final String checkFrequency; // 'Daily', 'Weekly', 'Rarely'
-  final String leftoverHabit; // 'Save it', 'Spend it', 'It depends'
-  final String challenge; // 'Overspending', 'Impulse buying', ...
-  final String goal; // 'Save more', 'Control spending', ...
-  final double? monthlyIncome; // allowance or salary (optional)
-  final int? incomeDay; // day of the month the money arrives
-  final String currency; // currency code, e.g. 'MYR'
-  final String theme; // 'Light', 'Dark' or 'System'
-  final String budgetingStyle; // how they budget now
+  final String role;
+  final List<String> incomeTypes;
+  final String checkFrequency;
+  final String leftoverHabit;
+  final String challenge;
+  final String goal;
+  final double? monthlyIncome;
+  final int? incomeDay;
+  final String currency;
+  final String theme;
+  final String budgetingStyle;
 
   const OnboardingProfile({
     this.completed = false,

@@ -17,12 +17,10 @@ class CategoryScreen extends StatefulWidget {
 class _CategoryScreenState extends State<CategoryScreen> {
   bool isExpense = true;
 
-  // The one shared list of categories (also read by Add / Quick add / Edit).
   final _store = CategoryStore.instance;
 
   List<CategoryDef> get categories => _store.list(isExpense);
 
-  /// How many saved transactions use this category.
   int _count(String name) => TransactionRepository.instance.items
       .where((t) => t.category == name)
       .length;
@@ -35,7 +33,6 @@ class _CategoryScreenState extends State<CategoryScreen> {
     );
   }
 
-  /// Opens the add / edit sheet. Pass a category to edit it.
   Future<void> showCategoryDialog({CategoryDef? category}) async {
     final result = await showCategoryFormSheet(
       context,
@@ -81,7 +78,6 @@ class _CategoryScreenState extends State<CategoryScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Header (same position as the other screens)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: SizedBox(
@@ -94,34 +90,19 @@ class _CategoryScreenState extends State<CategoryScreen> {
                       child: RoundBackButton(),
                     ),
                     Text('Categories', style: AppTheme.heading(17)),
-                    // Add category button (top right)
                     Align(
                       alignment: Alignment.centerRight,
                       child: GestureDetector(
                         onTap: () => showCategoryDialog(),
-                        child: Container(
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: AppTheme.resolveColor(AppColors.paper),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                                color: AppTheme.resolveColor(AppColors.terracotta)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.add,
-                                  size: 16,
-                                  color: AppTheme.resolveColor(AppColors.terracotta)),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Add',
-                                style: AppTheme.body(12.5,
-                                    weight: FontWeight.w700,
-                                    color: AppTheme.resolveColor(AppColors.terracotta)),
-                              ),
-                            ],
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Text(
+                            '+ Add',
+                            style: AppTheme.body(
+                              13,
+                              weight: FontWeight.w700,
+                              color: AppTheme.resolveColor(AppColors.terracottaDark),
+                            ),
                           ),
                         ),
                       ),
@@ -190,25 +171,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   ),
                 ],
               ),
-            ),
-
-            // Bottom navigation
-            Container(
-              height: 66,
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: AppTheme.resolveColor(AppColors.border))),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _navItem(Icons.home_outlined, 'Home'),
-                  _navItem(Icons.savings_outlined, 'Saving'),
-                  _navItem(Icons.pie_chart_outline, 'Dashboard'),
-                  _navItem(Icons.notifications_none, 'Alerts'),
-                  _navItem(Icons.person_outline, 'Account'),
-                ],
-              ),
-            ),
+            )
           ],
         ),
       ),
@@ -264,7 +227,6 @@ class _CategoryScreenState extends State<CategoryScreen> {
           ),
           const SizedBox(width: 10),
 
-          // Tap the category name or details to edit
           Expanded(
             child: InkWell(
               onTap: () => showCategoryDialog(category: category),
@@ -299,7 +261,6 @@ class _CategoryScreenState extends State<CategoryScreen> {
             ),
           ),
 
-          // Delete icon stays on the right
           IconButton(
             onPressed: () => deleteCategory(category),
             icon: const Icon(
@@ -319,7 +280,6 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
     return InkWell(
       onTap: () {
-        // Connect each item to your existing app navigation.
       },
       child: SizedBox(
         width: 65,

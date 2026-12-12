@@ -1,16 +1,12 @@
 import 'transaction_item.dart';
 
-/// One category the user can pick for a transaction.
-///
-/// Transactions store the category NAME (a String), so renaming a category
-/// does not change transactions that were saved before.
+
 class TxCategory {
   final String id;
   final String name;
-  final TxType type; // TxType.expense or TxType.income
+  final TxType type;
   final String emoji;
 
-  /// Words used to guess this category from a note, e.g. "grab" -> Transport.
   final List<String> keywords;
 
   const TxCategory({

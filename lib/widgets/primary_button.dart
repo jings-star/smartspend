@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// The big pill button. Terracotta by default; pass a color to change it
-/// (for example AppColors.coral for "Log out"). Shows a spinner when loading.
+
 class PrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;

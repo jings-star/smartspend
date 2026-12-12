@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 
 class FormatUtils {
-  /// 612 -> "RM 612.00",  1234.5 -> "RM 1,234.50"
   static String rm(double value) {
     final parts = value.toStringAsFixed(2).split('.');
     final whole = parts[0].replaceAllMapped(
@@ -29,7 +28,6 @@ class FormatUtils {
   }
 }
 
-/// While typing a card number, adds a space after every 4 digits.
 class CardNumberFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(

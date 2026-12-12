@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/round_back_button.dart';
+import '../utils/money_input_formatter.dart';
 
 const _monthNames = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -21,11 +22,7 @@ const _shortMonths = [
 
 enum _SplitMode { even, custom }
 
-/// Divide a budget across the 4 weeks of the current month.
-///
-/// [spentByWeek] is the spending already logged in each week (4 values).
-/// TODO: compute it from your transactions, e.g. sum the expenses of the
-/// budget's category whose date falls in each week. Defaults to zeros.
+
 class WeeklySplitScreen extends StatefulWidget {
   final Budget budget;
   final List<double>? spentByWeek;
@@ -50,9 +47,18 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
 
   _SplitMode _mode = _SplitMode.even;
 
+  void _onStoreChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Spending per week: the value passed in, or the live one from the store.
+  List<double> get _spentByWeek =>
+      widget.spentByWeek ?? BudgetStore.instance.spentByWeek(widget.budget);
+
   @override
   void initState() {
     super.initState();
+    BudgetStore.instance.addListener(_onStoreChanged);
     final now = DateTime.now();
     _month = DateTime(now.year, now.month);
     final lastDay = DateTime(_month.year, _month.month + 1, 0).day;
@@ -79,13 +85,13 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
 
   @override
   void dispose() {
+    BudgetStore.instance.removeListener(_onStoreChanged);
     for (final c in _controllers) {
       c.dispose();
     }
     super.dispose();
   }
 
-  // ---------- maths (in cents to avoid rounding errors) ----------
 
   List<double> _evenValues() {
     final base = _totalCents ~/ _weekCount;
@@ -248,9 +254,9 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
 
   Widget _weekCard(int i, double allocated, String symbol) {
     final w = _weeks[i];
-    final spent = (widget.spentByWeek != null && i < widget.spentByWeek!.length)
-        ? widget.spentByWeek![i]
-        : 0.0;
+    final weekly = _spentByWeek;
+    final spent = i < weekly.length ? weekly[i] : 0.0;
+    final isThisWeek = i == BudgetStore.weekIndexOf(DateTime.now());
     final progress = allocated <= 0 ? 0.0 : spent / allocated;
     final hot = widget.budget.alertEnabled &&
     progress >= widget.budget.alertThreshold / 100;
@@ -281,6 +287,13 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
                       text: '$month ${w.start}–${w.end}',
                       style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
                     ),
+                    if (isThisWeek)
+                      TextSpan(
+                        text: '  · This week',
+                        style: AppTheme.body(11,
+                            weight: FontWeight.w700,
+                            color: AppTheme.resolveColor(AppColors.terracotta)),
+                      ),
                   ]),
                 ),
               ),
@@ -296,9 +309,7 @@ class _WeeklySplitScreenState extends State<WeeklySplitScreen> {
                     textAlign: TextAlign.right,
                     keyboardType: const TextInputType.numberWithOptions(
                         decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
+                    inputFormatters: [moneyFormatter],
                     onChanged: (_) => setState(() {}),
                     cursorColor: AppTheme.resolveColor(AppColors.terracotta),
                     style: AppTheme.body(12.5, weight: FontWeight.w800),

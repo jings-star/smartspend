@@ -10,7 +10,7 @@ import '../widgets/primary_button.dart';
 import '../widgets/round_back_button.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
-  /// If the user already typed an email on the login screen, we reuse it.
+  /// email stick frm login page
   final String initialEmail;
 
   const ForgotPasswordScreen({super.key, this.initialEmail = ''});
@@ -24,7 +24,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   late final TextEditingController _emailController;
   final _auth = AuthService();
   bool _loading = false;
-  bool _linkSent = false; // becomes true after the link is sent
+  bool _linkSent = false;
 
   @override
   void initState() {
@@ -202,11 +202,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         onPressed: _sendLink,
                       ),
                       const SizedBox(height: 12),
-                      OutlineActionButton(
-                        label: 'Back to login',
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                      const SizedBox(height: 24),
+
                     ],
                   ),
                 ),

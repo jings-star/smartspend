@@ -45,6 +45,8 @@ class PaymentMethodsScreen extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           content: Text('${method.title} deleted'),
+          persist: false,
+          duration: const Duration(seconds: 4),
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () => repo.restore(removed.method, removed.index),
@@ -59,7 +61,6 @@ class PaymentMethodsScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        // Rebuilds this part of the screen whenever the data changes.
         child: ListenableBuilder(
           listenable: repo,
           builder: (context, _) {

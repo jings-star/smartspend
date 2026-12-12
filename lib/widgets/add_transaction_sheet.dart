@@ -4,8 +4,7 @@ import '../theme/app_theme.dart';
 
 enum AddMode { quick, full, scan }
 
-/// Bottom sheet with the three ways to add a transaction.
-/// Returns the chosen [AddMode], or null if dismissed.
+
 Future<AddMode?> showAddTransactionSheet(BuildContext context) {
   return showModalBottomSheet<AddMode>(
     context: context,

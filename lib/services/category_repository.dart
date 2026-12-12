@@ -9,16 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaction_item.dart';
 import '../models/tx_category.dart';
 
-/// The user's categories (the ones shown when adding a transaction).
-///
-///   Guest      -> saved on this device
-///   Logged in  -> saved in Firestore:  users / {id} / categories / {category id}
-///
-/// A new user starts with [defaults]. Onboarding adds more with
-/// [addMissing]. The user can add, rename or delete any of them later.
-///
-/// If a guest customised the categories and then registers, they move to the
-/// new account automatically (same idea as OnboardingRepository).
+
 class CategoryRepository extends ChangeNotifier {
   CategoryRepository._() {
     _guestLoad = _loadGuest();
@@ -31,7 +22,7 @@ class CategoryRepository extends ChangeNotifier {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   List<TxCategory> _guest = defaults();
-  bool _guestCustomised = false; // true once something was saved on the device
+  bool _guestCustomised = false;
   List<TxCategory> _cloud = [];
   bool _cloudReady = false;
   late final Future<void> _guestLoad;
@@ -69,24 +60,6 @@ class CategoryRepository extends ChangeNotifier {
 
   /// Emoji for a category name (works for old transactions too).
   String emojiFor(String name) => find(name)?.emoji ?? '📦';
-
-  /// Guesses a category name from a note using the keywords.
-  /// "Grab to campus" -> "Transport". Returns null when nothing matches.
-  String? suggestName(String text, TxType type) {
-    final lower = text.toLowerCase();
-    String? best;
-    var bestLength = 0;
-    for (final c in byType(type)) {
-      for (final k in c.keywords) {
-        final key = k.toLowerCase().trim();
-        if (key.isNotEmpty && key.length > bestLength && lower.contains(key)) {
-          best = c.name;
-          bestLength = key.length;
-        }
-      }
-    }
-    return best;
-  }
 
   // ----------------------------------------------------------------
   // LOADING
@@ -149,8 +122,7 @@ class CategoryRepository extends ChangeNotifier {
           });
         _cloud = [for (final d in docs) TxCategory.fromMap(d.data(), id: d.id)];
       } else {
-        // New account: use the guest's categories if they customised them,
-        // otherwise the defaults.
+
         final seed = _guestCustomised ? List.of(_guest) : defaults();
         final base = DateTime.now().microsecondsSinceEpoch;
         final batch = _db.batch();
@@ -183,8 +155,7 @@ class CategoryRepository extends ChangeNotifier {
   // CHANGING
   // ----------------------------------------------------------------
 
-  /// Adds the categories whose name (for that type) does not exist yet.
-  /// Used by onboarding. Returns how many were added.
+
   Future<int> addMissing(List<TxCategory> wanted) async {
     await _prepare();
     final list = _mutableList;

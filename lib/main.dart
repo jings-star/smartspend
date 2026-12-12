@@ -3,12 +3,16 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
+import 'models/app_notification.dart';
 import 'screens/app_shell.dart';
-import 'screens/landing_screen.dart';
+import 'screens/intro_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/app_entry_preferences.dart';
+import 'services/budget_store.dart';
 import 'services/guest_migration.dart';
 import 'services/preferences_store.dart';
+import 'services/push_notification_service.dart';
+import 'services/recurring_store.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'widgets/onboarding_gate.dart';
@@ -20,6 +24,13 @@ Future<void> main() async {
 
   await AppEntryPreferences.initialize();
   await PreferencesStore.initialize();
+
+  await PushNotificationService.instance.init();
+  NotificationStore.instance.onAdded = PushNotificationService.instance.show;
+
+  RecurringStore.instance.start();
+
+  BudgetStore.instance.start();
 
   runApp(const SmartSpendApp());
 }
@@ -74,7 +85,6 @@ class AuthGate extends StatelessWidget {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
-        // Wait until Firebase has restored the login session.
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
             body: Center(
@@ -83,23 +93,18 @@ class AuthGate extends StatelessWidget {
           );
         }
 
-        // An authenticated user goes straight to the app.
         if (snapshot.hasData) {
           return const LoggedInEntry();
         }
 
-        // No signed-in account: restore the saved entry choice.
-        // Guests also get onboarding the first time.
         if (AppEntryPreferences.isGuest) {
           return const OnboardingGate(child: AppShell());
         }
 
-        // A first-time user sees the landing page.
         if (!AppEntryPreferences.hasChosenEntry) {
-          return const LandingScreen();
+          return const IntroScreen();
         }
 
-        // A returning user who chose account access sees login.
         return const LoginScreen();
       },
     );

@@ -6,12 +6,7 @@ import 'icon_badge.dart';
 import 'outline_action_button.dart';
 import 'primary_button.dart';
 
-/// Shows the "Log out of SmartSpend?" sheet from the bottom.
-/// Returns true if the user tapped "Log out", false otherwise.
-///
-/// Use it like this:
-///   final confirmed = await showLogoutSheet(context);
-///   if (confirmed) { ...log the user out... }
+
 Future<bool> showLogoutSheet(BuildContext context) async {
   final result = await showModalBottomSheet<bool>(
     context: context,

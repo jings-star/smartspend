@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 
 import '../models/budget.dart';
 import '../models/recurring_transaction.dart' show currencySymbol, formatMoney;
+import 'budget_store.dart';
+import 'budget_style_service.dart';
 
 class ChatTurn {
   final bool fromUser;
@@ -19,68 +21,65 @@ class ChatTurn {
   });
 }
 
-/// Talks to Claude about the user's budgets.
-///
-/// SETUP (development): run the app with
-///   flutter run --dart-define=ANTHROPIC_API_KEY=your_key
-///
-/// IMPORTANT: a key inside a mobile app can be extracted by anyone. For a real
-/// release, send the request to your own backend and let the backend call
-/// Claude. Point the app at it with
-///   --dart-define=ASSISTANT_URL=https://your-server/assistant
-/// (the backend should accept the same JSON body as the Anthropic Messages
-/// API and return the same JSON shape).
-///
-/// With neither set, the assistant falls back to simple built-in tips.
-class BudgetAssistantService {
-  static const _apiKey = String.fromEnvironment('ANTHROPIC_API_KEY');
-  static const _defaultUrl = 'https://api.anthropic.com/v1/messages';
-  static const _endpoint =
-      String.fromEnvironment('ASSISTANT_URL', defaultValue: _defaultUrl);
-  static const _model = 'claude-sonnet-5-5';
 
-  bool get isConfigured => _apiKey.isNotEmpty || _endpoint != _defaultUrl;
+class BudgetAssistantService {
+  static const _apiKey = String.fromEnvironment('GEMINI_API_KEY');
+  static const _model =
+      String.fromEnvironment('GEMINI_MODEL', defaultValue: 'gemini-flash-lite-latest');
+  static const _endpoint =
+      'https://generativelanguage.googleapis.com/v1beta/models';
+
+  bool get isConfigured => _apiKey.isNotEmpty;
 
   Future<String> ask(List<ChatTurn> history, List<Budget> budgets) async {
     final question = history.last.text;
     if (!isConfigured) return _offlineReply(question, budgets);
 
-    // The API wants the conversation to start with a user message, so the
-    // local greeting (an assistant turn) is skipped.
-    final messages = <Map<String, String>>[];
+
+    final contents = <Map<String, dynamic>>[];
     for (final t in history) {
       if (t.isError) continue;
-      final role = t.fromUser ? 'user' : 'assistant';
-      if (messages.isEmpty && role != 'user') continue;
-      messages.add({'role': role, 'content': t.text});
+      final role = t.fromUser ? 'user' : 'model';
+      if (contents.isEmpty && role != 'user') continue;
+      contents.add({
+        'role': role,
+        'parts': [
+          {'text': t.text}
+        ],
+      });
     }
 
     final res = await http
         .post(
-          Uri.parse(_endpoint),
+          Uri.parse('$_endpoint/$_model:generateContent'),
           headers: {
             'content-type': 'application/json',
-            'anthropic-version': '2023-06-01',
-            if (_apiKey.isNotEmpty) 'x-api-key': _apiKey,
+            'x-goog-api-key': _apiKey,
           },
           body: jsonEncode({
-            'model': _model,
-            'max_tokens': 600,
-            'system': _systemPrompt(budgets),
-            'messages': messages,
+            'system_instruction': {
+              'parts': [
+                {'text': _systemPrompt(budgets)}
+              ],
+            },
+            'contents': contents,
+            'generationConfig': {'maxOutputTokens': 900},
           }),
         )
-        .timeout(const Duration(seconds: 40));
+        .timeout(const Duration(seconds: 60));
 
+    if (res.statusCode == 429) return _offlineReply(question, budgets);
     if (res.statusCode != 200) {
-      throw Exception('Assistant error ${res.statusCode}');
+      throw Exception('Gemini ${res.statusCode}: ${res.body}');
     }
 
     final data = jsonDecode(res.body) as Map<String, dynamic>;
-    final blocks = (data['content'] as List?) ?? const [];
-    final text = blocks
-        .where((b) => b['type'] == 'text')
-        .map((b) => b['text'] as String)
+    final candidates = (data['candidates'] as List?) ?? const [];
+    final parts = candidates.isEmpty
+        ? const []
+        : ((candidates.first['content']?['parts'] as List?) ?? const []);
+    final text = parts
+        .map((p) => (p['text'] as String?) ?? '')
         .join('\n')
         .trim();
     return text.isEmpty ? "Sorry, I couldn't come up with an answer." : text;
@@ -88,22 +87,37 @@ class BudgetAssistantService {
 
   String _systemPrompt(List<Budget> budgets) {
     final s = currencySymbol();
+    final store = BudgetStore.instance;
     final lines = budgets.map((b) {
+      final alloc = store.weekAllocation(b);
+      final week = alloc == null
+          ? ''
+          : '; week ${BudgetStore.weekIndexOf(DateTime.now()) + 1} of the '
+              'month: allocated $s ${formatMoney(alloc)}, '
+              'spent $s ${formatMoney(store.weekSpent(b))}';
       return '- ${b.category}: limit $s ${formatMoney(b.amount)} '
           '${b.period.label.toLowerCase()}, spent $s ${formatMoney(b.spent)} '
-          '(${b.percent}%)';
+          '(${b.percent}%)$week';
     }).join('\n');
 
-    return 'You are the Budget Assistant inside SmartSpend, a personal '
-        'finance app for students and young adults in Malaysia. '
-        'Answer using only the budget data below and say so if something '
-        'is not in the data. Be friendly and concise (under 120 words). '
-        'Use plain text with short lines and no markdown. Give concrete '
-        'suggestions with amounts in $s when reallocating. You are not a '
-        'licensed financial advisor and should not claim to be. If the '
-        'question is unrelated to budgeting or personal finance, politely '
-        'steer back to the budget.\n\n'
-        "The user's budgets:\n${lines.isEmpty ? '(none yet)' : lines}";
+    return 'You are the AI assistant inside SmartSpend, a personal '
+        'finance app for students and young adults in Malaysia. You can '
+        'answer ANY question the user asks, on any topic, using your '
+        'general knowledge. Reply in the same language the user writes in. '
+        "When the question is about the user's own money or budgets, use the "
+        'budget data below and never invent their numbers; if a figure is '
+        'not in the data, say so. If a message is short or vague (for '
+        'example "any other?"), continue the topic of the previous '
+        'messages. The budgeting styles in the app are: 50/30/20 Rule, '
+        'Zero-Based Budgeting, Pay Yourself First and Envelope Method. '
+        'Be friendly and concise (under 150 words unless the user asks for '
+        'more). Use plain text with short lines and no markdown. When '
+        'giving money suggestions, use amounts in $s. Do not add '
+        'disclaimers or reminders about not being a financial advisor.\n\n'
+        "The user's budgets:\n${lines.isEmpty ? '(none yet)' : lines}\n\n"
+        '${BudgetStyleService.summaryForAssistant()}\n'
+        'When giving budgeting advice, prefer the terms of this style unless '
+        'the user asks about other approaches.';
   }
 
   // ---------- offline fallback ----------

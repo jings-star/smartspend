@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../utils/money_input_formatter.dart';
 
 /// Small uppercase label above a field ("CATEGORY", "AMOUNT (RM)").
 class FormLabel extends StatelessWidget {
@@ -50,7 +51,7 @@ class FormInput extends StatelessWidget {
     this.capitalization = TextCapitalization.none,
   });
 
-  /// Numeric keyboard that only accepts digits, "." and ",".
+  /// Numeric keyboard that only accepts digits and one "." (max 2 decimals).
   FormInput.money({
     super.key,
     required this.controller,
@@ -58,7 +59,7 @@ class FormInput extends StatelessWidget {
     required this.icon,
     this.validator,
   })  : keyboardType = const TextInputType.numberWithOptions(decimal: true),
-        formatters = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+        formatters = [moneyFormatter],
         maxLines = 1,
         capitalization = TextCapitalization.none;
 
@@ -118,6 +119,9 @@ class FormDropdown<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final IconData? icon;
 
+  /// Shown instead of [icon] when set (e.g. a category emoji).
+  final String? emoji;
+
   const FormDropdown({
     super.key,
     required this.value,
@@ -125,6 +129,7 @@ class FormDropdown<T> extends StatelessWidget {
     required this.labelOf,
     required this.onChanged,
     this.icon,
+    this.emoji,
   });
 
   @override
@@ -132,7 +137,10 @@ class FormDropdown<T> extends StatelessWidget {
     return FormBox(
       child: Row(
         children: [
-          if (icon != null) ...[
+          if (emoji != null) ...[
+            Text(emoji!, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 10),
+          ] else if (icon != null) ...[
             Icon(icon, size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
             const SizedBox(width: 10),
           ],

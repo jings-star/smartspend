@@ -12,7 +12,20 @@
           "package_name": "com.example.smartspend"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "550334270761-9er72v9rnd3rn4ccsp1be5uv4pv0iq5l.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.smartspend",
+            "certificate_hash": "6832326d96cd878cecedfea73e3fc62abe8d56f6"
+          }
+        },
+        {
+          "client_id": "550334270761-lb0c6ug8f2t4lab7hvov8cjr4g807iqe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDv02N0v3tCl3ArY6cUNUnx43F7d_G4uKI"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "550334270761-lb0c6ug8f2t4lab7hvov8cjr4g807iqe.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "550334270761-49kqmcn3gmkne1lacdlimo5bocghceus.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.smartspend"
+              }
+            }
+          ]
         }
       }
     }

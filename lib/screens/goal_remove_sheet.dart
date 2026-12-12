@@ -3,7 +3,6 @@ import '../models/savings_goal.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// "Remove this goal?" confirmation (Image 4.1.4). Returns true if confirmed.
 Future<bool> showGoalRemoveSheet(BuildContext context, SavingsGoal goal) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,

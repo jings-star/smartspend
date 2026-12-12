@@ -11,15 +11,13 @@ class _Preset {
   const _Preset(this.name, this.emoji, this.keywords);
 }
 
-/// What changes for each user type. This is only the STARTING point:
-/// the user can rename or delete everything later.
+
 class OnboardingDefaults {
   static const roles = ['Student', 'Working Adult'];
 
-  /// Currency choices: (code, symbol, name).
   static const currencies = <(String, String, String)>[
     ('MYR', 'RM', 'Malaysian Ringgit'),
-    ('SGD', 'S\$', 'Singapore Dollar'),
+    ('SGD', '\$', 'Singapore Dollar'),
     ('USD', '\$', 'US Dollar'),
     ('IDR', 'Rp', 'Indonesian Rupiah'),
     ('THB', '฿', 'Thai Baht'),
@@ -35,8 +33,7 @@ class OnboardingDefaults {
 
   static const themes = ['Light', 'Dark', 'System'];
 
-  /// Budgeting style choices. Same list as the Preferences page, so what the
-  /// user picks in onboarding shows up there.
+
   static List<String> get budgetingStyles => PreferencesStore.budgetStyles;
 
   /// "How do you get money?" choices.
@@ -46,8 +43,7 @@ class OnboardingDefaults {
         : const ['Salary', 'Bonus', 'Freelance', 'Business', 'Investment'];
   }
 
-  /// Categories to add for this user's answers. Names that already exist
-  /// are skipped by CategoryRepository.addMissing().
+
   static List<TxCategory> categoriesFor(OnboardingProfile profile) {
     final base = DateTime.now().microsecondsSinceEpoch;
     var counter = 0;
@@ -64,20 +60,20 @@ class OnboardingDefaults {
 
     final result = <TxCategory>[];
 
-    // Income categories = the ways of getting money the user picked.
+
     for (final income in profile.incomeTypes) {
       final preset =
           _incomePresets[income] ?? _Preset(income, '💵', [income.toLowerCase()]);
       result.add(make(preset, TxType.income));
     }
 
-    // Expense categories that match the user type.
+
     final expenses = profile.isStudent ? _studentExpenses : _adultExpenses;
     for (final preset in expenses) {
       result.add(make(preset, TxType.expense));
     }
 
-    // A student who wants to pay off debt also gets a loan category.
+
     if (profile.isStudent && profile.goal == 'Pay off debt') {
       result.add(make(_loanPreset, TxType.expense));
     }

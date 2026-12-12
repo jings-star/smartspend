@@ -3,6 +3,7 @@ import '../models/transaction_item.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../services/currency_data.dart';
+import '../services/payment_repository.dart';
 import '../widgets/primary_button.dart';
 
 const _months = [
@@ -229,11 +230,32 @@ class TransactionDetailsScreen extends StatelessWidget {
                         ),
                         _row(
                           'Payment method',
-                          _chip(item.paymentMethod, icon: '👛'),
+                          _chip(PaymentRepository.instance.nameFor(item), icon: '👛'),
                         ),
                       ],
                     ),
                   ),
+                  if (item.isSplit) ...[
+                    const SizedBox(height: 12),
+                    _card(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'SPLIT INTO ${item.splitParts.length}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              letterSpacing: 0.6,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.resolveColor(AppColors.textFaint),
+                            ),
+                          ),
+                          for (final p in item.splitParts) _splitRow(p),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   _card(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -322,7 +344,7 @@ class TransactionDetailsScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   _button(
                     'Delete',
-                    AppTheme.resolveColor(AppColors.terracotta),
+                    AppTheme.resolveColor(AppColors.coral),
                     () => _confirmDelete(context),
                   ),
                 ],
@@ -330,6 +352,36 @@ class TransactionDetailsScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// One line of a split transaction: what it was and how much.
+  Widget _splitRow(TransactionItem p) {
+    final hasLabel = p.title.isNotEmpty && p.title != item.title;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              hasLabel ? p.title : p.category,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.resolveColor(AppColors.text),
+              ),
+            ),
+          ),
+          Text(
+            Money.format(p.amount),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.resolveColor(AppColors.text),
+            ),
+          ),
+        ],
       ),
     );
   }

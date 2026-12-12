@@ -5,12 +5,15 @@ import '../theme/app_theme.dart';
 
 /// Small rounded "<" button at the top left.
 class RoundBackButton extends StatelessWidget {
-  const RoundBackButton({super.key});
+  /// What happens on tap. Default: go back to the previous page.
+  final VoidCallback? onTap;
+
+  const RoundBackButton({super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => Navigator.maybePop(context),
+      onTap: onTap ?? () => Navigator.maybePop(context),
       child: Container(
         width: 36,
         height: 36,

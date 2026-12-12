@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// White pill button with a "G". Replace the G with the real Google logo
-/// image later if you like.
+
 class GoogleButton extends StatelessWidget {
   final VoidCallback? onPressed;
 

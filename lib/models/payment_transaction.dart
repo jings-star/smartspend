@@ -1,9 +1,8 @@
-/// One payment made with (or received into) a payment method.
 class PaymentTransaction {
   final String id;
-  final String methodId; // which PaymentMethod it belongs to
+  final String methodId;
   final String title;
-  final double amount; // always positive
+  final double amount;
   final DateTime date;
   final bool isIncome;
 

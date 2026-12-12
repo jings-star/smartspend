@@ -52,7 +52,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      // Remove Login + Register from the stack, then show the home page.
       Navigator.popUntil(context, (route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
@@ -65,8 +64,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _googleSignIn() async {
     try {
       final signedIn = await _auth.signInWithGoogle();
-      if (!signedIn || !mounted) return; // user closed the window
-      // Close Login/Register. AuthGate then shows the app.
+      if (!signedIn || !mounted) return;
       Navigator.popUntil(context, (route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;

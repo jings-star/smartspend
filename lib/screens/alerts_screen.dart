@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../models/app_notification.dart';
+import '../services/transaction_repository.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/round_back_button.dart';
+import '../widgets/dashboard_data.dart';
 import 'notification_tile.dart';
 import 'notifications_screen.dart';
 
@@ -17,21 +20,22 @@ class AlertsScreen extends StatefulWidget {
 
 class _AlertsScreenState extends State<AlertsScreen> {
   final _store = NotificationStore.instance;
+  final _txRepo = TransactionRepository.instance;
 
-  // TODO: persist the chosen threshold (e.g. in your database / settings).
-  int _threshold = 70;
+  late final Listenable _listenable = Listenable.merge([_store, _txRepo]);
 
   void _openNotifications() => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-      );
+    context,
+    MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+  );
 
-  void _askAi() {
+  void _askAi(Recommendation rec) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppTheme.resolveColor(AppColors.paper),
+      backgroundColor: AppColors.paper,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (_) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
@@ -44,7 +48,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppTheme.resolveColor(AppColors.border),
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -52,14 +56,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
               const SizedBox(height: 16),
               Text('Why did I get this?', style: AppTheme.heading(18)),
               const SizedBox(height: 10),
-              // TODO: replace with a real AI answer built from the user's data.
+              // Built from the user's real transactions (rule-based).
               Text(
-                'Your Food & Dining spending is at 92% of your RM500 monthly '
-                'budget, which is above your alert level of $_threshold%. '
-                'Most of it comes from frequent food delivery orders. '
-                'Cutting delivery to about 2 times a week could keep you '
-                'within budget for the rest of the month.',
-                style: AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textMuted)),
+                '${rec.body}\n\nYou will be alerted when a category reaches '
+                '${_store.threshold}% of its budget.',
+                style: AppTheme.body(13, color: AppColors.textMuted),
               ),
             ],
           ),
@@ -71,27 +72,42 @@ class _AlertsScreenState extends State<AlertsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.resolveColor(AppColors.background),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: _store,
+          listenable: _listenable,
           builder: (context, _) {
             final recent = _store.items.take(3).toList();
+            final threshold = _store.threshold;
+            final stats = PeriodStats.month(
+              _txRepo.items,
+              monthOf(DateTime.now()),
+            );
+            final rec = recommendationFor(stats);
+
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (Navigator.canPop(context)) ...[
+                      const RoundBackButton(),
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Alerts', style: AppTheme.heading(28)),
                           const SizedBox(height: 4),
-                          Text('Get notified before you overspend.',
-                              style: AppTheme.body(12,
-                                  color: AppTheme.resolveColor(AppColors.textMuted))),
+                          Text(
+                            'Get notified before you overspend.',
+                            style: AppTheme.body(
+                              12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -99,30 +115,48 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                _recommendationCard(),
+                _recommendationCard(rec),
                 const SizedBox(height: 22),
                 _sectionLabel('ALERT ME AT'),
                 const SizedBox(height: 10),
-                Row(children: [
-                  for (var i = 0; i < _thresholds.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 10),
-                    Expanded(child: _thresholdChip(_thresholds[i])),
-                  ],
-                ]),
-                const SizedBox(height: 10),
-                Text.rich(TextSpan(
-                  style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
+                Row(
                   children: [
-                    const TextSpan(
-                        text: "You'll be alerted when a category reaches "),
-                    TextSpan(
-                        text: '$_threshold%',
-                        style: AppTheme.body(11,
-                            weight: FontWeight.w800,
-                            color: AppTheme.resolveColor(AppColors.terracottaDark))),
-                    const TextSpan(text: ' of its budget.'),
+                    for (var i = 0; i < _thresholds.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 10),
+                      Expanded(
+                        child: _thresholdChip(_thresholds[i], threshold),
+                      ),
+                    ],
                   ],
-                )),
+                ),
+                const SizedBox(height: 10),
+                Text.rich(
+                  TextSpan(
+                    style: AppTheme.body(11, color: AppColors.textMuted),
+                    children: [
+                      const TextSpan(
+                        text: "You'll be alerted when a category reaches ",
+                      ),
+                      TextSpan(
+                        text: '$threshold%',
+                        style: AppTheme.body(
+                          11,
+                          weight: FontWeight.w800,
+                          color: AppColors.terracottaDark,
+                        ),
+                      ),
+                      const TextSpan(text: ' of its budget.'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _sectionLabel('NOTIFICATION TYPES'),
+                const SizedBox(height: 10),
+                _typesCard(),
+                const SizedBox(height: 22),
+                _sectionLabel('SNOOZE'),
+                const SizedBox(height: 10),
+                _snoozeSection(),
                 const SizedBox(height: 22),
                 _sectionLabel('RECENT NOTIFICATIONS'),
                 const SizedBox(height: 10),
@@ -131,29 +165,35 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: recent.isEmpty
                       ? const NotificationEmptyState(compact: true)
-                      : Column(children: [
-                          for (final n in recent)
-                            NotificationTile(
-                              n: n,
-                              onTap: () => _store.markRead(n.id),
-                            ),
-                        ]),
+                      : Column(
+                          children: [
+                            for (final n in recent)
+                              NotificationTile(
+                                n: n,
+                                onTap: () => _store.markRead(n.id),
+                              ),
+                          ],
+                        ),
                 ),
                 const SizedBox(height: 14),
                 if (recent.isNotEmpty)
-                Center(
-                  child: TextButton(
-                    onPressed: _openNotifications,
-                    child: Text('See all notifications →',
-                        style: AppTheme.body(12,
-                            weight: FontWeight.w800,
-                            color: AppTheme.resolveColor(AppColors.terracottaDark))),
+                  Center(
+                    child: TextButton(
+                      onPressed: _openNotifications,
+                      child: Text(
+                        'See all notifications →',
+                        style: AppTheme.body(
+                          12,
+                          weight: FontWeight.w800,
+                          color: AppColors.terracottaDark,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
               ],
             );
           },
@@ -177,30 +217,38 @@ class _AlertsScreenState extends State<AlertsScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
+                border: Border.all(color: AppColors.border),
               ),
-              child: Icon(Icons.notifications,
-                  size: 20, color: AppTheme.resolveColor(AppColors.text)),
+              child: const Icon(
+                Icons.notifications,
+                size: 20,
+                color: AppColors.text,
+              ),
             ),
             if (unread > 0)
               Positioned(
                 top: -2,
                 right: -2,
                 child: Container(
-                  constraints:
-                      const BoxConstraints(minWidth: 18, minHeight: 18),
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: const Color(0xFFB4533F),
                     borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: AppTheme.resolveColor(AppColors.background), width: 1.5),
+                    border: Border.all(color: AppColors.background, width: 1.5),
                   ),
-                  child: Text('$unread',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800)),
+                  child: Text(
+                    '$unread',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -209,7 +257,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     );
   }
 
-  Widget _recommendationCard() {
+  Widget _recommendationCard(Recommendation rec) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -220,63 +268,220 @@ class _AlertsScreenState extends State<AlertsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Icon(Icons.star, size: 13, color: AppTheme.resolveColor(AppColors.gold)),
-            const SizedBox(width: 6),
-            Text('SMART RECOMMENDATION',
-                style: AppTheme.body(10,
-                    weight: FontWeight.w800, color: AppTheme.resolveColor(AppColors.gold))),
-          ]),
-          const SizedBox(height: 10),
-          Text('🍜  Cut back on Food & Dining',
-              style: AppTheme.body(14, weight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text(
-            "You've spent more on Food this month than usual. Ask the "
-            'assistant why, and what could help.',
-            style: AppTheme.body(12, color: AppTheme.resolveColor(AppColors.textMuted)),
+          Row(
+            children: [
+              const Icon(Icons.star, size: 13, color: AppColors.gold),
+              const SizedBox(width: 6),
+              Text(
+                'SMART RECOMMENDATION',
+                style: AppTheme.body(
+                  10,
+                  weight: FontWeight.w800,
+                  color: AppColors.gold,
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 10),
+          Text(
+            '${rec.emoji}  ${rec.title}',
+            style: AppTheme.body(14, weight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(rec.body, style: AppTheme.body(12, color: AppColors.textMuted)),
           const SizedBox(height: 12),
           ElevatedButton(
-            onPressed: _askAi,
+            onPressed: () => _askAi(rec),
             style: ElevatedButton.styleFrom(
               backgroundColor: _purple,
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
+                borderRadius: BorderRadius.circular(20),
+              ),
             ),
-            child: Text('Ask AI: Why did I get this?',
-                style: AppTheme.body(12,
-                    weight: FontWeight.w800, color: Colors.white)),
+            child: Text(
+              'Ask AI: Why did I get this?',
+              style: AppTheme.body(
+                12,
+                weight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _sectionLabel(String s) => Text(s,
-      style: AppTheme.body(11,
-          weight: FontWeight.w800, color: AppTheme.resolveColor(AppColors.textMuted)));
+  // ---------- Notification settings ----------
 
-  Widget _thresholdChip(int v) {
-    final selected = _threshold == v;
+  /// Turn Critical / Warning / Success notifications on or off.
+  Widget _typesCard() {
+    // The percent is how much of a budget is used when the alert is created
+    // (NotificationStore.criticalFromPercent = 80).
+    const rows = [
+      (
+        NotifSeverity.critical,
+        '⚠️',
+        'Critical',
+        'Budget at 80% or more, or over the limit',
+      ),
+      (
+        NotifSeverity.warning,
+        '💡',
+        'Warning',
+        'Budget close to its limit (under 80%)',
+      ),
+      (
+        NotifSeverity.success,
+        '🎯',
+        'Success',
+        'Goals reached, weekly summary and good news',
+      ),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Text(r.$2, style: const TextStyle(fontSize: 18)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          r.$3,
+                          style: AppTheme.body(13, weight: FontWeight.w800),
+                        ),
+                        Text(
+                          r.$4,
+                          style: AppTheme.body(11, color: AppColors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: _store.isTypeEnabled(r.$1),
+                    activeThumbColor: AppColors.terracotta,
+                    onChanged: (v) => _store.setTypeEnabled(r.$1, v),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Pause new notifications for a while.
+  Widget _snoozeSection() {
+    final until = _store.snoozedUntil;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (until != null) ...[
+          Text(
+            'Snoozed until ${until.day} ${monthShort(until)}, '
+            '${TimeOfDay.fromDateTime(until).format(context)}. '
+            'No new notifications are created until then.',
+            style: AppTheme.body(11, color: AppColors.textMuted),
+          ),
+          TextButton(
+            onPressed: _store.clearSnooze,
+            child: Text(
+              'Turn off snooze',
+              style: AppTheme.body(
+                12,
+                weight: FontWeight.w800,
+                color: AppColors.terracottaDark,
+              ),
+            ),
+          ),
+        ] else
+          Text(
+            'Pause new notifications for a while.',
+            style: AppTheme.body(11, color: AppColors.textMuted),
+          ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: _snoozeChip('1 hour', const Duration(hours: 1))),
+            const SizedBox(width: 10),
+            Expanded(child: _snoozeChip('1 day', const Duration(days: 1))),
+            const SizedBox(width: 10),
+            Expanded(child: _snoozeChip('1 week', const Duration(days: 7))),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _snoozeChip(String label, Duration d) {
     return GestureDetector(
-      onTap: () => setState(() => _threshold = v),
+      onTap: () => _store.snooze(d),
       child: Container(
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppTheme.resolveColor(AppColors.terracotta) : Colors.white,
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Text(
+          label,
+          style: AppTheme.body(
+            12,
+            weight: FontWeight.w800,
+            color: AppColors.text,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String s) => Text(
+    s,
+    style: AppTheme.body(
+      11,
+      weight: FontWeight.w800,
+      color: AppColors.textMuted,
+    ),
+  );
+
+  Widget _thresholdChip(int v, int current) {
+    final selected = current == v;
+    return GestureDetector(
+      onTap: () => _store.setThreshold(v), // saved to Firestore
+      child: Container(
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.terracotta : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-              color: selected ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border)),
+            color: selected ? AppColors.terracotta : AppColors.border,
+          ),
         ),
-        child: Text('$v%',
-            style: AppTheme.body(13,
-                weight: FontWeight.w800,
-                color: selected ? Colors.white : AppTheme.resolveColor(AppColors.text))),
+        child: Text(
+          '$v%',
+          style: AppTheme.body(
+            13,
+            weight: FontWeight.w800,
+            color: selected ? Colors.white : AppColors.text,
+          ),
+        ),
       ),
     );
   }

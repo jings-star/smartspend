@@ -11,33 +11,20 @@ import '../models/tx_category.dart';
 import 'recurring_store.dart';
 import 'transaction_repository.dart';
 
-/// One category (name + icon). Used by the Category page AND every
-/// screen that lets the user pick a category.
+
 class CategoryDef {
   String name;
   IconData icon;
 
-  /// Optional emoji (the categories added by onboarding have one). It is
-  /// shown on transaction tiles where the app has no built-in emoji.
   String? emoji;
 
-  /// true  = came with the app for the user's type (changes with the type)
-  /// false = made or edited by the user (always kept)
+
   bool preset;
 
   CategoryDef(this.name, this.icon, {this.emoji, this.preset = false});
 }
 
-/// The single shared list of categories.
-/// Category page edits it; Add / Quick add / Edit / Filter only read it;
-/// onboarding adds the starter categories with [addMissing].
-///
-/// Saved automatically:
-///   Guest      -> on this device
-///   Logged in  -> Firestore:  users / {id} / meta / categories
-///
-/// A guest who customised the categories and then registers keeps them
-/// (they are moved to the new account).
+
 class CategoryStore extends ChangeNotifier {
   CategoryStore._() {
     FirebaseAuth.instance.authStateChanges().listen(_onUserChanged);
@@ -71,10 +58,7 @@ class CategoryStore extends ChangeNotifier {
         CategoryDef('Other', Icons.more_horiz, preset: true),
       ];
 
-  /// Starting categories for each user type. A student and a working adult
-  /// do not spend or earn the same way, so each starts with a different list.
-  /// (Onboarding then adds the extras: Tuition & Fees, Rent, the income
-  /// types the user picked, and so on.)
+
   static List<CategoryDef> _starterExpense(String role) => role == 'Student'
       ? [
           CategoryDef('Food', Icons.lunch_dining, preset: true),
@@ -112,80 +96,12 @@ class CategoryStore extends ChangeNotifier {
           CategoryDef('Other', Icons.more_horiz, preset: true),
         ];
 
-  /// Emoji shown for a category that has none saved (the starter lists).
   static const Map<String, String> _defaultEmoji = {
     'Food': '🍜', 'Shopping': '🛍️', 'Transport': '🚌', 'Bills': '🧾',
     'Personal Care': '🧴', 'Entertainment': '🎬', 'Health': '💊',
     'Education': '🎓', 'Groceries': '🛒', 'Salary': '💰',
     'Allowance': '🎒', 'Gift': '🎁', 'Other': '📦',
   };
-
-  /// Words that point to a category (used by Quick add when the server gives
-  /// no answer). A category's own name also counts as a keyword.
-  static const Map<String, List<String>> _keywords = {
-    'Food': ['food', 'lunch', 'dinner', 'breakfast', 'cafe', 'coffee',
-      'restaurant', 'mamak', 'kopitiam', 'starbucks', 'mcd', 'kfc', 'pizza',
-      'nasi', 'boba', 'bubble tea', 'grabfood', 'foodpanda'],
-    'Groceries': ['grocery', 'groceries', 'supermarket', 'tesco', 'lotus',
-      'aeon', 'mydin', '99 speedmart', 'market'],
-    'Transport': ['grab', 'petrol', 'parking', 'toll', 'bus', 'mrt', 'lrt',
-      'train', 'fuel', 'touch n go', 'tng', 'taxi', 'uber', 'ktm'],
-    'Shopping': ['shopee', 'lazada', 'mall', 'clothes', 'shoes', 'zalora',
-      'uniqlo'],
-    'Entertainment': ['movie', 'cinema', 'netflix', 'spotify', 'game',
-      'concert', 'steam', 'tgv', 'gsc'],
-    'Bills': ['electric', 'tnb', 'water bill', 'syabas', 'internet', 'wifi',
-      'unifi', 'bill', 'utilities', 'bank', 'maxis', 'celcom', 'digi',
-      'astro'],
-    'Health': ['clinic', 'pharmacy', 'doctor', 'medicine', 'hospital',
-      'dental'],
-    'Personal Care': ['salon', 'haircut', 'skincare', 'barber', 'watsons'],
-    'Education': ['tuition', 'school', 'college', 'university', 'book',
-      'stationery', 'course', 'exam'],
-    'Tuition & Fees': ['tuition', 'semester', 'university', 'college', 'fees'],
-    'Books & Supplies': ['book', 'stationery', 'supplies', 'printing'],
-    'Phone & Data': ['top up', 'topup', 'data plan', 'prepaid'],
-    'Rent': ['rent', 'landlord', 'mortgage'],
-    'Insurance': ['insurance', 'takaful', 'premium'],
-    'Loan Repayment': ['loan', 'instalment', 'installment', 'ptptn'],
-    'Tax': ['tax', 'lhdn', 'zakat'],
-    'Family Support': ['parents', 'family', 'support'],
-    'Salary': ['salary', 'payroll', 'gaji'],
-    'Allowance': ['allowance', 'pocket money'],
-    'Gift': ['gift', 'angpao', 'duit raya'],
-    'Part-time job': ['part time', 'wage', 'shift'],
-    'Scholarship': ['scholarship', 'bursary', 'stipend'],
-    'Study loan': ['ptptn', 'study loan'],
-    'Freelance': ['freelance', 'commission', 'gig'],
-    'Bonus': ['bonus', 'incentive'],
-    'Business': ['business', 'sales', 'client'],
-    'Investment': ['dividend', 'interest', 'stock'],
-  };
-
-  /// Guesses a category from free text ("grab 12" -> Transport) using only
-  /// the categories the user has. Returns null when nothing matches.
-  String? suggestFromKeywords(String text, bool expense) {
-    final lower = text.toLowerCase();
-    String? best;
-    var bestLength = 0;
-    for (final c in _list(expense)) {
-      final words = <String>[
-        c.name.toLowerCase(),
-        ...?_keywords[c.name],
-      ];
-      for (final w in words) {
-        if (w.length <= bestLength) continue;
-        final found = RegExp(
-          '(?<![a-z0-9])${RegExp.escape(w)}(?![a-z0-9])',
-        ).hasMatch(lower);
-        if (found) {
-          best = c.name;
-          bestLength = w.length;
-        }
-      }
-    }
-    return best;
-  }
 
   /// Adds the category if the user does not have it (used for "Other").
   void ensureCategory(bool expense, String name, String emoji) {
@@ -199,8 +115,7 @@ class CategoryStore extends ChangeNotifier {
     unawaited(_persist());
   }
 
-  /// Names of every preset the app has ever created. Used for categories
-  /// saved before the "preset" flag existed.
+
   static const Set<String> _presetNames = {
     'Food', 'Shopping', 'Transport', 'Bills', 'Personal Care',
     'Entertainment', 'Health', 'Education', 'Groceries', 'Salary',
@@ -217,10 +132,7 @@ class CategoryStore extends ChangeNotifier {
   final List<CategoryDef> _expense = _defaultExpense();
   final List<CategoryDef> _income = _defaultIncome();
 
-  // ---------------------------------------------------------------
-  // Icons that can be saved. Every icon the app uses for a category must
-  // be in this list, so it can be found again from its code.
-  // ---------------------------------------------------------------
+
 
   static const List<IconData> _palette = <IconData>[
     // the Category page picker
@@ -289,8 +201,7 @@ class CategoryStore extends ChangeNotifier {
     }
   }
 
-  /// Keeps the emoji of the categories added by onboarding available to
-  /// TransactionItem.emoji (transaction tiles) after every change.
+
   @override
   void notifyListeners() {
     kExtraCategoryEmoji
@@ -307,14 +218,11 @@ class CategoryStore extends ChangeNotifier {
 
   List<CategoryDef> _list(bool expense) => expense ? _expense : _income;
 
-  /// Full objects (for the Category page).
   List<CategoryDef> list(bool expense) => List.unmodifiable(_list(expense));
 
-  /// Just the names (for pickers and filters).
   List<String> names(bool expense) =>
       _list(expense).map((c) => c.name).toList();
 
-  /// Every name, expense + income.
   List<String> get allNames => [...names(true), ...names(false)];
 
   IconData iconFor(String name) {
@@ -324,8 +232,7 @@ class CategoryStore extends ChangeNotifier {
     return Icons.sell_outlined;
   }
 
-  /// Emoji for a category: the one the user chose, else a default for the
-  /// starter names, else a generic tag.
+
   String emojiFor(String name) {
     for (final c in [..._expense, ..._income]) {
       if (c.name == name && c.emoji != null) return c.emoji!;
@@ -337,8 +244,7 @@ class CategoryStore extends ChangeNotifier {
   // Changing
   // ---------------------------------------------------------------
 
-  /// "  groceries  " -> "Groceries". Only the first letter changes, so
-  /// "Part-time job" and "H&M" stay as typed.
+
   static String tidyName(String input) {
     final t = input.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (t.isEmpty) return t;
@@ -356,7 +262,7 @@ class CategoryStore extends ChangeNotifier {
   void update(CategoryDef c, String name, String emoji) {
     c.name = tidyName(name);
     c.emoji = emoji;
-    c.preset = false; // edited by the user, so it is theirs now
+    c.preset = false;
     notifyListeners();
     unawaited(_persist());
   }
@@ -367,8 +273,7 @@ class CategoryStore extends ChangeNotifier {
     unawaited(_persist());
   }
 
-  /// Names used by saved transactions and recurring items (so we never make
-  /// them lose their category).
+
   Future<Set<String>> _usedNames() async {
     final used = <String>{
       for (final t in TransactionRepository.instance.items) t.category,
@@ -391,15 +296,10 @@ class CategoryStore extends ChangeNotifier {
     return used;
   }
 
-  /// Sets the PRESET categories for a user type (Student / Working Adult).
-  ///
-  ///  - old presets are replaced by the presets of [role] (+ [extras]);
-  ///  - categories the user added or edited are always kept;
-  ///  - an old preset that saved transactions still use is kept (as the
-  ///    user's own) so those transactions do not lose their category.
+
   Future<void> applyRole(String role,
       {List<TxCategory> extras = const []}) async {
-    await _loading; // make sure this user's categories are loaded first
+    await _loading;
     final used = await _usedNames();
 
     void swap(List<CategoryDef> list, List<CategoryDef> starter,
@@ -417,11 +317,11 @@ class CategoryStore extends ChangeNotifier {
         if (!c.preset) {
           kept.add(c); // the user's own
         } else if (wanted.contains(c.name.toLowerCase())) {
-          continue; // the new preset list has it too
+          continue;
         } else if (used.contains(c.name)) {
-          c.preset = false; // still in use: keep it as the user's own
+          c.preset = false;
           kept.add(c);
-        } // else: an old preset nobody uses, so drop it
+        }
       }
 
       final taken = {for (final c in kept) c.name.toLowerCase()};
@@ -444,8 +344,6 @@ class CategoryStore extends ChangeNotifier {
     await _persist();
   }
 
-  /// Like [applyRole], but only for an account that was never set up for a
-  /// type (existing users). Does nothing if it was already done.
   Future<void> ensureRole(String role,
       {List<TxCategory> extras = const []}) async {
     await _loading;
@@ -453,10 +351,9 @@ class CategoryStore extends ChangeNotifier {
     await applyRole(role, extras: extras);
   }
 
-  /// Adds the starter categories chosen in onboarding. Names that already
-  /// exist are skipped. Returns how many were added.
+
   Future<int> addMissing(List<TxCategory> wanted) async {
-    await _loading; // make sure this user's categories are loaded first
+    await _loading;
 
     var added = 0;
     for (final c in wanted) {
@@ -484,7 +381,7 @@ class CategoryStore extends ChangeNotifier {
   // ---------------------------------------------------------------
 
   Future<void> _loading = Future.value();
-  int _loadId = 0; // ignores the answer of an out-of-date load
+  int _loadId = 0;
 
   void _onUserChanged(User? user) {
     _loading = user == null ? _loadLocal() : _loadCloud(user.uid);
@@ -528,7 +425,6 @@ class CategoryStore extends ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         final text = prefs.getString(_localKey);
         if (text != null) {
-          // The guest customised the categories: move them to the account.
           _apply(jsonDecode(text) as Map<String, dynamic>);
           await _doc(uid).set(_toMap());
           await prefs.remove(_localKey);
@@ -537,7 +433,7 @@ class CategoryStore extends ChangeNotifier {
         }
       }
     } catch (e) {
-      debugPrint('Could not load categories: $e'); // offline: keep what we have
+      debugPrint('Could not load categories: $e');
     }
     notifyListeners();
   }

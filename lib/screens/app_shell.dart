@@ -7,7 +7,6 @@ import 'savings_goals_screen.dart';
 import 'budget_screen.dart';
 import 'dashboard_screen.dart';
 
-/// Owns the bottom navigation bar and switches between the main pages.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -18,7 +17,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
-  // Order must match the bottom navigation items below.
   final _pages = const <Widget>[
     TransactionsScreen(),
     SavingsGoalsScreen(),

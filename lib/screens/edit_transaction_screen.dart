@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import '../models/payment_method.dart';
 import '../models/transaction_item.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../services/category_store.dart';
 import '../services/currency_data.dart';
+import '../services/payment_repository.dart';
+import '../widgets/payment_method_picker.dart';
+import '../utils/money_input_formatter.dart';
 
 const _months = [
   'Jan',
@@ -20,14 +24,13 @@ const _months = [
   'Dec',
 ];
 
-/// One line of a split transaction.
 class SplitLine {
-  SplitLine({required this.category, required this.amount});
-  String category;
+  SplitLine({this.label = '', required this.amount});
+
+  String label;
   double amount;
 }
 
-/// What the screen returns via Navigator.pop when "Save changes" is tapped.
 class EditTransactionResult {
   const EditTransactionResult({
     required this.type,
@@ -35,6 +38,7 @@ class EditTransactionResult {
     required this.date,
     required this.category,
     required this.paymentMethod,
+    this.paymentMethodId,
     required this.notes,
     required this.splits,
   });
@@ -44,6 +48,7 @@ class EditTransactionResult {
   final DateTime date;
   final String category;
   final String paymentMethod;
+  final String? paymentMethodId;
   final String notes;
 
   /// Empty when split is turned off.
@@ -58,6 +63,7 @@ class EditTransactionScreen extends StatefulWidget {
     required this.date,
     required this.category,
     this.paymentMethod = 'Cash',
+    this.paymentMethodId,
     this.notes = '',
     this.splits = const [],
   });
@@ -67,6 +73,7 @@ class EditTransactionScreen extends StatefulWidget {
   final DateTime date;
   final String category;
   final String paymentMethod;
+  final String? paymentMethodId;
   final String notes;
   final List<SplitLine> splits;
 
@@ -78,10 +85,14 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   late TxType _type = widget.type;
   late DateTime _date = widget.date;
   late String _category = widget.category;
-  late String _payment = widget.paymentMethod;
+  late PaymentMethod? _method = PaymentRepository.instance.resolve(
+    id: widget.paymentMethodId,
+    name: widget.paymentMethod,
+  );
+  String get _paymentName => _method?.title ?? widget.paymentMethod;
   late bool _split = widget.splits.isNotEmpty;
   late final List<SplitLine> _splits = widget.splits
-      .map((s) => SplitLine(category: s.category, amount: s.amount))
+      .map((s) => SplitLine(label: s.label, amount: s.amount))
       .toList();
 
   late final _amountCtrl = TextEditingController(
@@ -89,13 +100,14 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   );
   late final _notesCtrl = TextEditingController(text: widget.notes);
 
-  // Controllers for split amount fields, kept in sync with _splits.
+  final List<TextEditingController> _labelCtrls = [];
   final List<TextEditingController> _splitCtrls = [];
 
   @override
   void initState() {
     super.initState();
     for (final s in _splits) {
+      _labelCtrls.add(TextEditingController(text: s.label));
       _splitCtrls.add(TextEditingController(text: _fmt(s.amount)));
     }
   }
@@ -104,13 +116,12 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   void dispose() {
     _amountCtrl.dispose();
     _notesCtrl.dispose();
-    for (final c in _splitCtrls) {
+    for (final c in [..._labelCtrls, ..._splitCtrls]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  // ---------- helpers ----------
 
   String _fmt(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
@@ -153,7 +164,6 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     if (picked != null) setState(() => _date = picked);
   }
 
-  /// Small leading widget: the category's emoji (from the Category page).
   Widget _catLeading(String name, {double size = 20}) {
     return Text(CategoryStore.instance.emojiFor(name),
         style: TextStyle(fontSize: size));
@@ -207,31 +217,20 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   }
 
   Future<void> _pickPayment() async {
-    final p = await _pickFromList('Payment method', kPaymentMethods);
-    if (p != null) setState(() => _payment = p);
-  }
-
-  Future<void> _pickSplitCategory(int i) async {
-    final c = await _pickFromList(
-      'Category',
-      _categoryOptions,
-      categoryIcons: true,
+    final p = await showPaymentMethodPicker(
+      context,
+      selectedId: _method?.id,
     );
-    if (c != null) setState(() => _splits[i].category = c);
+    if (p != null) setState(() => _method = p);
   }
 
   void _addSplit() {
     final remaining = (_amount - _splitTotal)
         .clamp(0, double.infinity)
         .toDouble();
-    final options = _categoryOptions;
     setState(() {
-      _splits.add(
-        SplitLine(
-          category: options.isNotEmpty ? options.first : _category,
-          amount: remaining,
-        ),
-      );
+      _splits.add(SplitLine(amount: remaining));
+      _labelCtrls.add(TextEditingController());
       _splitCtrls.add(TextEditingController(text: _fmt(remaining)));
     });
   }
@@ -239,6 +238,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   void _removeSplit(int i) {
     setState(() {
       _splits.removeAt(i);
+      _labelCtrls.removeAt(i).dispose();
       _splitCtrls.removeAt(i).dispose();
     });
   }
@@ -247,13 +247,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     setState(() {
       _split = on;
       if (on && _splits.isEmpty) {
-        // Start with two lines so the card looks like the design.
-        final options = _categoryOptions;
         for (var k = 0; k < 2; k++) {
-          final c = options.isEmpty
-              ? _category
-              : options[k < options.length ? k : 0];
-          _splits.add(SplitLine(category: c, amount: 0));
+          _splits.add(SplitLine(amount: 0));
+          _labelCtrls.add(TextEditingController());
           _splitCtrls.add(TextEditingController(text: '0'));
         }
       }
@@ -285,7 +281,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         amount: amount,
         date: _date,
         category: _category,
-        paymentMethod: _payment,
+        paymentMethod: _paymentName,
+        paymentMethodId: _method?.id ?? widget.paymentMethodId,
         notes: _notesCtrl.text.trim(),
         splits: _split ? _splits : const [],
       ),
@@ -295,7 +292,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   void _snack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
-  // ---------- build ----------
+
 
   @override
   Widget build(BuildContext context) {
@@ -375,6 +372,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                                     const TextInputType.numberWithOptions(
                                       decimal: true,
                                     ),
+                                inputFormatters: [moneyFormatter],
                                 onChanged: (_) => setState(() {}),
                                 style: TextStyle(
                                   fontSize: 16,
@@ -417,7 +415,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                         children: [
                           _label('Payment method'),
                           const Spacer(),
-                          _value(_payment),
+                          _value(_paymentName),
                         ],
                       ),
                     ),
@@ -628,26 +626,16 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: GestureDetector(
-                      onTap: () => _pickSplitCategory(i),
-                      behavior: HitTestBehavior.opaque,
-                      child: Row(
-                        children: [
-                          _catLeading(_splits[i].category, size: 13),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              _splits[i].category,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.resolveColor(AppColors.text),
-                              ),
-                            ),
-                          ),
-                        ],
+                    child: TextField(
+                      controller: _labelCtrls[i],
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (v) => _splits[i].label = v.trim(),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.resolveColor(AppColors.text),
                       ),
+                      decoration: _bare.copyWith(hintText: 'Item name'),
                     ),
                   ),
                   Text(
@@ -666,6 +654,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      inputFormatters: [moneyFormatter],
                       onChanged: (v) => setState(
                         () => _splits[i].amount = double.tryParse(v) ?? 0,
                       ),

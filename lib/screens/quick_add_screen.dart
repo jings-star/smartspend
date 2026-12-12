@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../models/payment_method.dart';
 import '../models/transaction_item.dart';
 import '../services/category_helper.dart';
 import '../services/category_store.dart';
+import '../services/payment_repository.dart';
 import '../services/transaction_repository.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/payment_method_picker.dart';
 import '../widgets/primary_button.dart';
 import '../services/currency_data.dart';
 import 'add_transaction_screen.dart' show showDuplicateDialog;
+import '../utils/money_input_formatter.dart';
 
 const _months = [
   'Jan',
@@ -28,11 +32,11 @@ const _months = [
 class _Parsed {
   final String merchant;
   final double? amount;
-  const _Parsed(this.merchant, this.amount);
+  final String? error;
+  const _Parsed(this.merchant, this.amount, [this.error]);
 }
 
-/// "village grocer 17.35" -> Village Grocer / 17.35
-/// (the category now comes from the FastAPI server)
+
 _Parsed _parse(String input) {
   final text = input.trim();
   if (text.isEmpty) return const _Parsed('', null);
@@ -53,13 +57,25 @@ _Parsed _parse(String input) {
       .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
       .join(' ');
 
-  return _Parsed(merchant, amount);
+
+  String? error;
+  if (RegExp(r'(?:^|[\s(])[-\u2212\u2013]\s*\d|\brm\s*[-\u2212\u2013]\s*\d',
+          caseSensitive: false)
+      .hasMatch(text)) {
+    error = 'Negative amounts are not allowed';
+  } else if (RegExp(r'\d,\d').hasMatch(text)) {
+    error = 'No commas in the amount. Type 1000, not 1,000';
+  } else if (RegExp(r'\d+\.\d*\.\d').hasMatch(text)) {
+    error = 'Only one decimal point is allowed';
+  } else if (RegExp(r'\d+\.\d{3,}').hasMatch(text)) {
+    error = 'Maximum 2 decimal places';
+  }
+
+  return _Parsed(merchant, error == null ? amount : null, error);
 }
 
-/// Quick add: type "village grocer 17.35" and it fills in the rest.
-/// Pops with a `List<TransactionItem>` (one item) when saved.
+
 class QuickAddScreen extends StatefulWidget {
-  /// Transactions already saved. Used to warn about possible duplicates.
   final List<TransactionItem> existing;
 
   const QuickAddScreen({super.key, this.existing = const []});
@@ -72,15 +88,13 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
   final _ctrl = TextEditingController();
   TxType _type = TxType.expense;
   DateTime _when = DateTime.now();
-  String _payment = 'E-wallet';
+  PaymentMethod? _method = PaymentRepository.instance.defaultMethod;
 
   _Parsed _parsed = const _Parsed('', null);
-  // Manual overrides from tapping the rows; cleared when the text changes.
   String? _merchantOv;
   double? _amountOv;
   String? _categoryOv;
 
-  // Server suggestion (FastAPI)
   Timer? _debounce;
   String? _serverCat;
 
@@ -93,7 +107,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
 
   String get _merchant => _merchantOv ?? _parsed.merchant;
   double? get _amount => _amountOv ?? _parsed.amount;
-  /// Used when nothing matches (not the server, not the keywords).
   String get _fallback => 'Other';
 
   String? get _category {
@@ -101,12 +114,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     final cats = CategoryStore.instance.names(_type == TxType.expense);
     if (_serverCat != null && cats.contains(_serverCat)) return _serverCat;
     if (_merchant.isEmpty) return null;
-    // No server answer: look for a keyword on this phone ("grab" -> Transport).
-    return CategoryStore.instance.suggestFromKeywords(
-          _ctrl.text,
-          _type == TxType.expense,
-        ) ??
-        _fallback;
+    return _fallback;
   }
 
   bool get _canSave => _merchant.isNotEmpty && _amount != null && _amount! > 0;
@@ -133,14 +141,15 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
       _serverCat = null;
     });
     _debounce?.cancel();
-    if (v.trim().isEmpty) return;
+    if (_parsed.error != null) showMoneyError(_parsed.error!);
+    if (v.trim().isEmpty || _parsed.error != null) return;
     _debounce = Timer(const Duration(milliseconds: 600), () => _askServer(v));
   }
 
   Future<void> _askServer(String text) async {
     final r = await suggestFromText(text);
     if (r == null || !mounted || _ctrl.text != text)
-      return; // ignore stale replies
+      return;
     final cat = r['category'] as String?;
     if (cat == null) return;
 
@@ -241,6 +250,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
           keyboardType: number
               ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
+          inputFormatters: number ? [moneyFormatter] : null,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
             prefixText: number ? '${Money.symbol} ' : null,
@@ -252,7 +262,17 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            onPressed: () {
+              final text = c.text.trim();
+              if (number) {
+                final n = double.tryParse(text);
+                if (n == null || n <= 0) {
+                  showMoneyError('Enter an amount above 0');
+                  return;
+                }
+              }
+              Navigator.pop(ctx, text);
+            },
             child: const Text('OK'),
           ),
         ],
@@ -265,7 +285,6 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// Same day + same type + same amount = possible duplicate.
   bool _isDuplicate(TransactionItem a, TransactionItem b) =>
       _sameDay(a.date, b.date) &&
       a.type == b.type &&
@@ -273,25 +292,23 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
 
   Future<void> _save() async {
     final category = _category ?? _fallback;
-    // "Other" must exist on the Category page, or the user could not pick it.
     if (category == _fallback) {
       CategoryStore.instance
           .ensureCategory(_type == TxType.expense, _fallback, '📦');
     }
 
     final item = TransactionItem(
-      id: '${DateTime.now().microsecondsSinceEpoch}',
+      id: TransactionRepository.instance.nextIds(1).first,
       title: _merchant,
       category: category,
       amount: _amount!,
       type: _type,
       date: _when,
-      paymentMethod: _payment,
+      paymentMethod: _method?.title ?? '',
+      paymentMethodId: _method?.id,
     );
 
-    // Duplicate check against everything already saved.
-    // Use the list passed in, or read the saved transactions directly so this
-    // works no matter where Quick add was opened from.
+
     final saved = widget.existing.isNotEmpty
         ? widget.existing
         : TransactionRepository.instance.items;
@@ -311,9 +328,7 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
       }
     }
 
-    // Learn only when the user picked the category themselves,
-    // so a default guess never becomes a permanent "memory".
-    // (Done after the duplicate check so a discarded entry teaches nothing.)
+
     if (_categoryOv != null) {
       rememberCategory(_merchant, category, income: _type == TxType.income);
     }
@@ -484,12 +499,12 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
                       Expanded(child: _chip(_whenLabel, _pickWhen)),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _chip(_payment, () async {
-                          final v = await _pickFromList(
-                            'Payment method',
-                            kPaymentMethods,
+                        child: _chip(_method?.title ?? 'Select method', () async {
+                          final v = await showPaymentMethodPicker(
+                            context,
+                            selectedId: _method?.id,
                           );
-                          if (v != null) setState(() => _payment = v);
+                          if (v != null) setState(() => _method = v);
                         }),
                       ),
                     ],

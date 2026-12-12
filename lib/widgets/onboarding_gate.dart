@@ -7,18 +7,7 @@ import '../services/onboarding_repository.dart';
 import '../services/preferences_store.dart';
 import '../services/user_type_actions.dart';
 
-/// Wraps the app. The first time a user arrives (after login, register or
-/// "Continue as guest") and has not finished onboarding, it shows
-/// [OnboardingScreen] INSTEAD of [child]. When onboarding finishes (or is
-/// skipped) it shows [child].
-///
-/// The onboarding is NOT pushed as a separate route on purpose: the login and
-/// register screens call Navigator.popUntil(first) right after signing in, and
-/// that call would close a pushed onboarding page the moment it appeared.
-/// Showing it inside this widget means nothing can pop it by accident.
-///
-/// Because the repository saves "completed" on this device (guest) or in
-/// Firestore (account), the questions are not asked again.
+
 class OnboardingGate extends StatefulWidget {
   final Widget child;
   const OnboardingGate({super.key, required this.child});

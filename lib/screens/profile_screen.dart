@@ -10,13 +10,16 @@ import '../services/app_entry_preferences.dart';
 import '../services/currency_data.dart';
 import '../services/financial_profile_store.dart';
 import '../services/guest_mode.dart';
+import '../services/onboarding_repository.dart';
 import '../services/preferences_store.dart';
 import '../services/profile_photo_service.dart';
 import '../services/user_type_profile.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../widgets/ai_insight_card.dart';
+import '../widgets/confirm_sheet.dart';
 import '../widgets/guest_banner.dart';
+import '../widgets/outline_action_button.dart';
+import '../widgets/icon_badge.dart';
 import '../widgets/logout_sheet.dart';
 import '../widgets/profile_avatar.dart';
 import 'category_screen.dart';
@@ -24,6 +27,7 @@ import 'edit_profile_screen.dart';
 import 'payment_methods_screen.dart';
 import 'preferences_screen.dart';
 import 'recurring_screen.dart';
+import 'tax_planner_screen.dart';
 import '../widgets/primary_button.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -35,8 +39,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   String _nickname = 'Guest';
-  Uint8List? _photo; // picture saved in Firestore
-  String? _photoUrl; // Google picture (if they logged in with Google)
+  Uint8List? _photo;
+  String? _photoUrl;
   StreamSubscription<User?>? _authSub;
 
   bool get _isGuest => FirebaseAuth.instance.currentUser == null;
@@ -51,9 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadUser();
     _loadStats();
     PreferencesStore.load();
-    // The AI financial profile (label + tips). Safe to call more than once.
     FinancialProfileStore.start();
-    // Rebuild whenever the user logs in or out.
     _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
       if (!mounted) return;
       setState(() {});
@@ -63,11 +65,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
-  /// Real stats. Assumes transactions live at users/{uid}/transactions
-  /// with a `date` field (Timestamp).
-  ///  - Days tracking: days since the account was created
-  ///  - Logged: total number of transactions
-  ///  - This month: transactions dated in the current month
   Future<void> _loadStats() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -270,23 +267,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Tells the app "this is not a guest", so AuthGate shows the Login screen
-  /// (not the landing page) once nobody is signed in.
-  /// We do NOT open LoginScreen ourselves: AuthGate does that.
-  Future<void> _prepareLoginScreen() async {
-    GuestMode.isGuest.value = false;
-    await AppEntryPreferences.chooseAccount();
+
+  Future<void> _continueAsGuest() async {
+    await OnboardingRepository.instance.prepareGuestAfterLogout();
+
+    await AppEntryPreferences.chooseGuest();
+
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   Future<void> _logout() async {
     final confirmed = await showLogoutSheet(context);
     if (!confirmed || !mounted) return;
 
-    await _prepareLoginScreen();
+    await _continueAsGuest();
     await FirebaseAuth.instance.signOut();
     PreferencesStore.reset();
-    FinancialProfileStore.reset(); // the next user must not see this label
-    // No Navigator here: AuthGate sees that nobody is logged in and shows Login.
+    FinancialProfileStore.reset();
   }
 
   void _snack(String msg) {
@@ -294,8 +291,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// Asks the user to prove who they are before a sensitive action.
-  /// Returns true if re-authentication succeeded.
+
   Future<bool> _reauthenticate(User user) async {
     final isPasswordUser = user.providerData.any(
       (p) => p.providerId == 'password',
@@ -303,43 +299,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     try {
       if (isPasswordUser) {
-        final controller = TextEditingController();
-        final password = await showDialog<String>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppTheme.resolveColor(AppColors.paper),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-            ),
-            title: Text('Confirm your password', style: AppTheme.heading(20)),
-            content: TextField(
-              controller: controller,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'Current password'),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(
-                  'Cancel',
-                  style: AppTheme.body(13, weight: FontWeight.w700),
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, controller.text),
-                child: Text(
-                  'Confirm',
-                  style: AppTheme.body(
-                    13,
-                    weight: FontWeight.w700,
-                    color: AppTheme.resolveColor(AppColors.coral),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
+        final password = await _askPassword(context);
         if (password == null || password.isEmpty) return false;
 
         final cred = EmailAuthProvider.credential(
@@ -373,26 +333,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (user == null) return;
 
     // Re-authenticate FIRST so we never delete data and then fail on
-    // user.delete().
     final ok = await _reauthenticate(user);
     if (!ok || !mounted) return;
 
     try {
-      // Removes the profile document. If you store expenses etc. under
-      // users/{uid}/..., delete those too (or use a Cloud Function).
+
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .delete();
 
-      await _prepareLoginScreen();
+      await _continueAsGuest();
       await user.delete();
       PreferencesStore.reset();
       FinancialProfileStore.reset();
-      // AuthGate shows Login by itself once the account is gone.
     } on FirebaseAuthException catch (e) {
+      await AppEntryPreferences.chooseAccount();
       _snack(e.message ?? 'Could not delete account.');
     } catch (_) {
+      await AppEntryPreferences.chooseAccount();
       _snack('Could not delete account. Check your connection and try again.');
     }
   }
@@ -404,7 +363,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: AppTheme.resolveColor(AppColors.background),
       body: SafeArea(
         child: RefreshIndicator(
-          // Pull down to refresh the stats and the AI profile.
           onRefresh: () async {
             await _loadStats();
             await FinancialProfileStore.refresh();
@@ -429,26 +387,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 logged: _logged,
                 thisMonth: _thisMonth,
               ),
-              // AI tips that match the profile label above. They change when the
-              // user type changes (Student / Working Adult).
-              AnimatedBuilder(
-                animation: FinancialProfileStore.profile,
-                builder: (_, __) {
-                  final p = FinancialProfileStore.profile.value;
-                  if (p == null) return const SizedBox.shrink();
-                  final lines = [
-                    if (p.summary.isNotEmpty) p.summary,
-                    ...p.tips,
-                  ];
-                  if (lines.isEmpty) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: AiInsightCard(insights: lines),
-                  );
-                },
-              ),
               const SizedBox(height: 16),
-              _MenuCard(
+              ValueListenableBuilder<String>(
+                valueListenable: PreferencesStore.role,
+                builder: (context, role, _) => _MenuCard(
                 items: [
                   _MenuItem(
                     title: 'Edit profile',
@@ -507,7 +449,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       MaterialPageRoute(builder: (_) => const CategoryScreen()),
                     ),
                   ),
+                  if (role == 'Working Adult')
+                    _MenuItem(
+                      title: 'Tax Relief Planner',
+                      icon: Icons.calculate_outlined,
+                      tint: AppTheme.resolveColor(AppColors.sageTint),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const TaxPlannerScreen(),
+                        ),
+                      ),
+                    ),
                 ],
+              ),
               ),
               const SizedBox(height: 16),
               if (!guest) ...[
@@ -532,104 +487,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _confirmDelete(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: AppTheme.resolveColor(AppColors.paper),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Warning icon
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppTheme.resolveColor(AppColors.coralTint),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  Icons.warning_amber_rounded,
-                  size: 24,
-                  color: AppTheme.resolveColor(AppColors.terracottaDark),
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Dialog title
-              Text(
-                'Delete Account?',
-                style: AppTheme.heading(20),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 8),
-
-              // Dialog description
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  'This permanently removes your account and data. '
-                  'This action cannot be undone.',
-                  textAlign: TextAlign.center,
-                  style: AppTheme.body(
-                    12,
-                    color: AppTheme.resolveColor(AppColors.textMuted),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Cancel button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: AppTheme.resolveColor(AppColors.paper),
-                    side: BorderSide(
-                      color: AppTheme.resolveColor(AppColors.border),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                  ),
-                  child: Text(
-                    'Cancel',
-                    style: AppTheme.body(
-                      13,
-                      weight: FontWeight.w700,
-                      color: AppTheme.resolveColor(AppColors.text),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Delete button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: PrimaryButton(
-                  label: 'Delete Account',
-                  color: AppTheme.resolveColor(AppColors.coral),
-                  onPressed: () => Navigator.pop(ctx, true),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final ok = await showConfirmSheet(
+      context,
+      icon: Icons.delete_outline,
+      title: 'Delete account?',
+      message: 'This permanently removes your account and data.\n'
+          'This action cannot be undone.',
+      confirmLabel: 'Delete account',
+      iconBackground: AppTheme.resolveColor(AppColors.coralTint),
+      iconColor: AppTheme.resolveColor(AppColors.coral),
+      confirmColor: AppTheme.resolveColor(AppColors.coral),
     );
 
-    if (ok == true && mounted) _deleteAccount();
+    if (ok && mounted) _deleteAccount();
   }
 }
 
@@ -708,7 +578,6 @@ class _Header extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      // Tap a chip to see what it means.
                       _Tag(
                         role,
                         AppTheme.resolveColor(AppColors.terracottaTint),
@@ -717,14 +586,16 @@ class _Header extends StatelessWidget {
                             : Icons.work_outline,
                       ),
                       _Tag(currency, AppTheme.resolveColor(AppColors.sageTint)),
-                      // The AI financial profile, judged by the server for the
-                      // user's type (e.g. Balanced Saver, Big Spender).
+
                       if (label.isNotEmpty)
                         _Tag(
                           label,
                           gold,
                           icon: Icons.auto_awesome,
-                          hint: _profileHint(label),
+
+                          hint: (profile?.summary.isNotEmpty ?? false)
+                              ? profile!.summary
+                              : _profileHint(label),
                         )
                       else if (analyzing)
                         _Tag(
@@ -746,9 +617,7 @@ class _Header extends StatelessWidget {
     );
   }
 
-  /// Short reason for the AI chip. The server's one-line summary already
-  /// says why, e.g. "You save 13% of your income. The target for a working
-  /// adult is 20%."
+
   static String _profileHint(String label) {
     switch (label) {
       case 'Getting Started':
@@ -792,7 +661,6 @@ class _Tag extends StatelessWidget {
   final IconData? icon;
   final VoidCallback? onTap;
 
-  /// Explanation shown in a tooltip when the chip is tapped.
   final String? hint;
 
   const _Tag(this.label, this.color, {this.icon, this.onTap, this.hint});
@@ -842,7 +710,6 @@ class _Tag extends StatelessWidget {
           ),
         ],
       ),
-      // Open on tap (phones), not only on long-press / mouse hover.
       triggerMode: TooltipTriggerMode.tap,
       showDuration: const Duration(seconds: 6),
       preferBelow: true,
@@ -1029,6 +896,135 @@ class _PillButton extends StatelessWidget {
               style: AppTheme.body(13.5, weight: FontWeight.w700, color: color),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for the current password in a bottom sheet (same look as the logout
+/// and delete-account confirmations). Returns the typed password, or null.
+Future<String?> _askPassword(BuildContext context) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true, // lets the sheet rise above the keyboard
+    backgroundColor: AppTheme.resolveColor(AppColors.paper),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (_) => const _PasswordSheet(),
+  );
+}
+
+class _PasswordSheet extends StatefulWidget {
+  const _PasswordSheet();
+
+  @override
+  State<_PasswordSheet> createState() => _PasswordSheetState();
+}
+
+class _PasswordSheetState extends State<_PasswordSheet> {
+  final _controller = TextEditingController();
+  bool _hidden = true;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  OutlineInputBorder _border(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: color),
+      );
+
+  void _confirm() => Navigator.pop(context, _controller.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          28,
+          24,
+          16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconBadge(
+                icon: Icons.lock_outline,
+                background: AppTheme.resolveColor(AppColors.coralTint),
+                iconColor: AppTheme.resolveColor(AppColors.coral),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Confirm your password',
+                textAlign: TextAlign.center,
+                style: AppTheme.heading(22),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Enter your current password to continue.',
+                textAlign: TextAlign.center,
+                style: AppTheme.body(
+                  12.5,
+                  color: AppTheme.resolveColor(AppColors.textMuted),
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _controller,
+                obscureText: _hidden,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _confirm(),
+                style: AppTheme.body(15),
+                cursorColor: AppTheme.resolveColor(AppColors.terracotta),
+                decoration: InputDecoration(
+                  hintText: 'Current password',
+                  hintStyle: AppTheme.body(
+                    15,
+                    color: AppTheme.resolveColor(AppColors.textFaint),
+                  ),
+                  filled: true,
+                  fillColor: AppTheme.resolveColor(AppColors.paper),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _hidden = !_hidden),
+                    icon: Icon(
+                      _hidden
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 20,
+                      color: AppTheme.resolveColor(AppColors.textFaint),
+                    ),
+                  ),
+                  border: _border(AppTheme.resolveColor(AppColors.border)),
+                  enabledBorder: _border(AppTheme.resolveColor(AppColors.border)),
+                  focusedBorder: _border(AppTheme.resolveColor(AppColors.terracotta)),
+                ),
+              ),
+              const SizedBox(height: 24),
+              PrimaryButton(
+                label: 'Confirm',
+                color: AppTheme.resolveColor(AppColors.coral),
+                onPressed: _confirm,
+              ),
+              const SizedBox(height: 10),
+              OutlineActionButton(
+                label: 'Cancel',
+                borderColor: AppTheme.resolveColor(AppColors.border),
+                textColor: AppTheme.resolveColor(AppColors.text),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
         ),
       ),
     );

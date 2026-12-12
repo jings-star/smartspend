@@ -16,10 +16,7 @@ const _styles = <_Style>[
   _Style('Custom Category Budget', 'Set your own limits per category'),
 ];
 
-/// Shows the "Budgeting style" sheet.
-/// Returns the chosen style's title, or null if dismissed.
-///
-///   final style = await showBudgetingStyleSheet(context, selected: current);
+
 Future<String?> showBudgetingStyleSheet(BuildContext context,
     {required String selected}) {
   return showModalBottomSheet<String>(

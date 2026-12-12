@@ -8,14 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/onboarding_profile.dart';
 
-/// Remembers the onboarding answers.
-///
-///   Guest      -> saved on this device (so the questions are not asked again
-///                 every time the app opens)
-///   Logged in  -> saved in Firestore:  users / {id} / meta / onboarding
-///
-/// If a guest already answered and then registers, the answers move to the
-/// new account automatically, so the questions are not asked twice.
+
 class OnboardingRepository extends ChangeNotifier {
   OnboardingRepository._() {
     _guestLoad = _loadGuest();
@@ -93,12 +86,13 @@ class OnboardingRepository extends ChangeNotifier {
 
       if (snapshot.exists && data != null) {
         _cloudProfile = OnboardingProfile.fromMap(data);
-      } else if (_guestProfile?.completed == true) {
-        // The guest already answered: move the answers to the new account.
-        final moved = _guestProfile!;
-        await _doc(uid).set({...moved.toMap(), 'userID': uid});
-        _cloudProfile = moved;
-        await _clearGuest();
+      } else {
+        // Brand-new account (no onboarding document yet): leave
+        // _cloudProfile empty so the onboarding screen is shown.
+        // We do NOT copy the guest's answers any more. A guest flag that is
+        // left on the device (for example after another user logged out)
+        // used to mark every new account as "already finished".
+        _cloudProfile = null;
       }
     } catch (e) {
       debugPrint('Could not load onboarding: $e');
@@ -110,6 +104,23 @@ class OnboardingRepository extends ChangeNotifier {
     _guestProfile = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_guestKey);
+  }
+
+  /// Call right BEFORE signing out. The person becomes a guest on this device,
+  /// so they must not be asked the onboarding questions again. The guest
+  /// starts from the default settings (the same ones PreferencesStore.reset()
+  /// applies), so nothing from the logged-out account is carried over.
+  /// (Set in memory first, so the gate sees it the moment sign-out happens.)
+  Future<void> prepareGuestAfterLogout() async {
+    if (_guestProfile?.completed == true) return;
+    const profile = OnboardingProfile(completed: true);
+    _guestProfile = profile;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_guestKey, jsonEncode(profile.toMap()));
+    } catch (e) {
+      debugPrint('Could not save guest onboarding: $e');
+    }
   }
 
   // ----------------------------------------------------------------

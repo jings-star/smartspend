@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../utils/money_input_formatter.dart';
 
 /// Icons offered in the split sheet (same order as the design).
 const List<String> kSplitIcons = ['🛍️', '🍔', '🚗', '🎁', '💊'];
@@ -135,6 +136,7 @@ class _SplitSheetState extends State<_SplitSheet> {
                       textAlign: TextAlign.right,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [moneyFormatter],
                       style: AppTheme.body(14, weight: FontWeight.w700),
                       decoration: InputDecoration(
                         isDense: true,

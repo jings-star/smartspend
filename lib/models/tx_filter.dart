@@ -1,3 +1,4 @@
+import '../services/payment_repository.dart';
 import 'transaction_item.dart';
 
 class TxFilter {
@@ -7,6 +8,7 @@ class TxFilter {
   final DateTime? to;
   final double? minAmount;
   final double? maxAmount;
+  /// Ids of the methods on the Payment methods screen.
   final Set<String> paymentMethods;
   final SortOption sort;
 
@@ -57,8 +59,13 @@ class TxFilter {
 
   bool matches(TransactionItem t) {
     if (type != null && t.type != type) return false;
-    if (categories.isNotEmpty && !categories.contains(t.category)) return false;
-    if (paymentMethods.isNotEmpty && !paymentMethods.contains(t.paymentMethod)) {
+    if (categories.isNotEmpty) {
+      // A split transaction matches when ANY of its lines is in the category.
+      final cats = t.isSplit ? t.splitParts.map((p) => p.category) : [t.category];
+      if (!cats.any(categories.contains)) return false;
+    }
+    if (paymentMethods.isNotEmpty &&
+        !paymentMethods.contains(PaymentRepository.instance.keyFor(t))) {
       return false;
     }
     final d = DateTime(t.date.year, t.date.month, t.date.day);

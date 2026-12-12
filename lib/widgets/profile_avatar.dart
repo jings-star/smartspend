@@ -5,10 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// The round profile picture.
-///   1) the picture the user saved   (photoBytes)
-///   2) else their Google picture    (photoUrl)
-///   3) else the first letter of their name
+
 class ProfileAvatar extends StatelessWidget {
   final String initial;
   final Uint8List? photoBytes;

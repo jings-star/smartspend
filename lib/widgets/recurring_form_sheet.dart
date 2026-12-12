@@ -1,17 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../models/payment_method.dart';
 import '../models/recurring_transaction.dart';
+import '../services/category_helper.dart';
 import '../services/category_store.dart';
+import '../services/payment_repository.dart';
 import '../services/recurring_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'delete_recurring_dialog.dart';
-import 'outline_action_button.dart';
+import 'payment_method_picker.dart';
 import 'primary_button.dart';
+import '../utils/money_input_formatter.dart';
 
 /// Opens the add / edit sheet.
-/// Pass [existing] to edit (also shows the Delete link), or nothing to add.
+/// Pass [existing] to edit (also shows the Delete button), or nothing to add.
 /// The sheet saves to RecurringStore itself.
 Future<void> showRecurringFormSheet(
   BuildContext context, {
@@ -49,9 +55,14 @@ class _RecurringFormState extends State<_RecurringForm> {
   late Frequency _frequency;
   late String _category;
   late DateTime _start;
-  late String _method;
+  // Chosen from the Payment methods screen (null = deleted / not chosen).
+  PaymentMethod? _payment;
   late bool _active;
   late bool _remind;
+
+  // AI category suggestion from the name (new items only).
+  Timer? _aiDebounce;
+  bool _categoryPicked = false; // the user chose a category: never override
 
   bool get _isEdit => widget.existing != null;
   /// The categories come from the Category page (CategoryStore).
@@ -63,6 +74,21 @@ class _RecurringFormState extends State<_RecurringForm> {
       return [...names, e.category];
     }
     return names.isEmpty ? const ['Other'] : names;
+  }
+
+  /// The name to show in the box.
+  String get _paymentLabel {
+    if (_payment != null) return _payment!.title;
+    final saved = widget.existing?.paymentMethod ?? '';
+    return saved.isEmpty ? 'Select method' : saved;
+  }
+
+  Future<void> _pickPayment() async {
+    final picked = await showPaymentMethodPicker(
+      context,
+      selectedId: _payment?.id,
+    );
+    if (picked != null) setState(() => _payment = picked);
   }
 
   @override
@@ -77,17 +103,43 @@ class _RecurringFormState extends State<_RecurringForm> {
     _frequency = e?.frequency ?? Frequency.monthly;
     _category = e?.category ?? _categories.first;
     _start = e?.startDate ?? DateTime.now();
-    _method = e?.paymentMethod ?? paymentMethods.first;
+    _payment = e == null
+        ? PaymentRepository.instance.defaultMethod
+        : PaymentRepository.instance.resolve(
+            id: e.paymentMethodId,
+            name: e.paymentMethod,
+          );
     _active = e?.active ?? true;
     _remind = e?.remind ?? true;
   }
 
   @override
   void dispose() {
+    _aiDebounce?.cancel();
     _name.dispose();
     _amount.dispose();
     _notes.dispose();
     super.dispose();
+  }
+
+  /// Asks the scikit-learn model for a category from the name, e.g. "Netflix".
+  void _onNameChanged(String v) {
+    if (_isEdit || _categoryPicked) return;
+    _aiDebounce?.cancel();
+    if (v.trim().isEmpty) return;
+    _aiDebounce = Timer(const Duration(milliseconds: 700), () async {
+      final r = await suggestFromText(v.trim());
+      if (r == null || !mounted || _categoryPicked || _name.text.trim() != v.trim()) return;
+      final cat = r['category'] as String?;
+      final type = r['type'] == 'income' ? RecurringType.income : RecurringType.expense;
+      if (cat == null) return;
+      final names = CategoryStore.instance.names(type == RecurringType.expense);
+      if (!names.contains(cat)) return;
+      setState(() {
+        _type = type;
+        _category = cat;
+      });
+    });
   }
 
   void _setType(RecurringType t) {
@@ -118,7 +170,10 @@ class _RecurringFormState extends State<_RecurringForm> {
       frequency: _frequency,
       category: _category,
       startDate: _start,
-      paymentMethod: _method,
+      paymentMethod: _payment?.title ?? widget.existing?.paymentMethod ?? '',
+      paymentMethodId: _payment?.id ?? widget.existing?.paymentMethodId,
+      // Keep what was already posted, so editing never re-posts old bills.
+      lastGenerated: widget.existing?.lastGenerated,
       notes: _notes.text.trim(),
       active: _active,
       remind: _remind,
@@ -126,6 +181,10 @@ class _RecurringFormState extends State<_RecurringForm> {
 
     final messenger = ScaffoldMessenger.of(context);
     _isEdit ? _store.update(t) : _store.add(t);
+    // Teach the AI model the category the user chose for this name.
+    if (_categoryPicked) {
+      rememberCategory(t.name, t.category, income: t.type == RecurringType.income);
+    }
     Navigator.pop(context);
     messenger.showSnackBar(SnackBar(
       content: Text(_isEdit ? 'Changes saved' : 'Recurring transaction added',
@@ -215,8 +274,7 @@ class _RecurringFormState extends State<_RecurringForm> {
                           child: _TypePill(
                             label: 'Expense',
                             selected: _type == RecurringType.expense,
-                            fill: AppTheme.resolveColor(AppColors.coralTint),
-                            line: AppTheme.resolveColor(AppColors.coral),
+                            color: AppTheme.resolveColor(AppColors.coral),
                             onTap: () => _setType(RecurringType.expense),
                           ),
                         ),
@@ -225,8 +283,7 @@ class _RecurringFormState extends State<_RecurringForm> {
                           child: _TypePill(
                             label: 'Income',
                             selected: _type == RecurringType.income,
-                            fill: AppTheme.resolveColor(AppColors.sageTint),
-                            line: AppTheme.resolveColor(AppColors.sage),
+                            color: AppTheme.resolveColor(AppColors.sage),
                             onTap: () => _setType(RecurringType.income),
                           ),
                         ),
@@ -236,6 +293,7 @@ class _RecurringFormState extends State<_RecurringForm> {
                     const _Label('NAME'),
                     _Input(
                       controller: _name,
+                      onChanged: _onNameChanged,
                       hint: 'e.g. Spotify Premium',
                       icon: Icons.event_repeat_outlined,
                       capitalization: TextCapitalization.words,
@@ -259,10 +317,7 @@ class _RecurringFormState extends State<_RecurringForm> {
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
                                         decimal: true),
-                                formatters: [
-                                  FilteringTextInputFormatter.allow(
-                                      RegExp(r'[0-9.,]')),
-                                ],
+                                formatters: [moneyFormatter],
                                 validator: (v) {
                                   final n = double.tryParse(
                                       (v ?? '').trim().replaceAll(',', ''));
@@ -299,8 +354,11 @@ class _RecurringFormState extends State<_RecurringForm> {
                       value: _category,
                       items: _categories,
                       labelOf: (c) => c,
-                      icon: categoryStyleFor(_category).icon,
-                      onChanged: (c) => setState(() => _category = c),
+                      emoji: CategoryStore.instance.emojiFor(_category),
+                      onChanged: (c) => setState(() {
+                        _category = c;
+                        _categoryPicked = true;
+                      }),
                     ),
                     const SizedBox(height: 14),
                     Row(
@@ -338,12 +396,27 @@ class _RecurringFormState extends State<_RecurringForm> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const _Label('PAYMENT METHOD'),
-                              _Dropdown<String>(
-                                value: _method,
-                                items: paymentMethods,
-                                labelOf: (m) => m,
-                                onChanged: (m) =>
-                                    setState(() => _method = m),
+                              GestureDetector(
+                                onTap: _pickPayment,
+                                child: _Box(
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          _paymentLabel,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTheme.body(12.5),
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.keyboard_arrow_down,
+                                        size: 20,
+                                        color: AppTheme.resolveColor(
+                                            AppColors.textMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -375,22 +448,6 @@ class _RecurringFormState extends State<_RecurringForm> {
                       value: _remind,
                       onChanged: (v) => setState(() => _remind = v),
                     ),
-                    if (_isEdit) ...[
-                      const SizedBox(height: 6),
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: _delete,
-                          icon: Icon(Icons.delete_outline,
-                              size: 16, color: AppTheme.resolveColor(AppColors.coral)),
-                          label: Text(
-                            'Delete recurring transaction',
-                            style: AppTheme.body(12.5,
-                                weight: FontWeight.w700,
-                                color: AppTheme.resolveColor(AppColors.coral)),
-                          ),
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 8),
                   ],
                 ),
@@ -398,7 +455,7 @@ class _RecurringFormState extends State<_RecurringForm> {
             ),
           ),
 
-          // Pinned buttons
+          // Pinned buttons (Delete takes the place of Cancel; the X closes the sheet)
           Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
@@ -406,15 +463,17 @@ class _RecurringFormState extends State<_RecurringForm> {
               children: [
                 PrimaryButton(
                   label: _isEdit ? 'Save changes' : 'Add transaction',
+                  color: AppTheme.resolveColor(AppColors.sage),
                   onPressed: _save,
                 ),
-                const SizedBox(height: 10),
-                OutlineActionButton(
-                  label: 'Cancel',
-                  borderColor: AppTheme.resolveColor(AppColors.border),
-                  textColor: AppTheme.resolveColor(AppColors.text),
-                  onPressed: () => Navigator.pop(context),
-                ),
+                if (_isEdit) ...[
+                  const SizedBox(height: 10),
+                  PrimaryButton(
+                    label: 'Delete recurring transaction',
+                    color: AppTheme.resolveColor(AppColors.coral),
+                    onPressed: _delete,
+                  ),
+                ],
               ],
             ),
           ),
@@ -458,6 +517,7 @@ class _Input extends StatelessWidget {
   final int maxLines;
   final bool topAlignIcon;
   final TextCapitalization capitalization;
+  final ValueChanged<String>? onChanged;
 
   const _Input({
     required this.controller,
@@ -469,12 +529,14 @@ class _Input extends StatelessWidget {
     this.maxLines = 1,
     this.topAlignIcon = false,
     this.capitalization = TextCapitalization.none,
+    this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      onChanged: onChanged,
       keyboardType: keyboardType,
       inputFormatters: formatters,
       validator: validator,
@@ -535,6 +597,7 @@ class _Dropdown<T> extends StatelessWidget {
   final String Function(T) labelOf;
   final ValueChanged<T> onChanged;
   final IconData? icon;
+  final String? emoji;
 
   const _Dropdown({
     required this.value,
@@ -542,6 +605,7 @@ class _Dropdown<T> extends StatelessWidget {
     required this.labelOf,
     required this.onChanged,
     this.icon,
+    this.emoji,
   });
 
   @override
@@ -549,7 +613,10 @@ class _Dropdown<T> extends StatelessWidget {
     return _Box(
       child: Row(
         children: [
-          if (icon != null) ...[
+          if (emoji != null) ...[
+            Text(emoji!, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 10),
+          ] else if (icon != null) ...[
             Icon(icon, size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
             const SizedBox(width: 10),
           ],
@@ -585,36 +652,35 @@ class _Dropdown<T> extends StatelessWidget {
 class _TypePill extends StatelessWidget {
   final String label;
   final bool selected;
-  final Color fill;
-  final Color line;
+  final Color color;
   final VoidCallback onTap;
 
   const _TypePill({
     required this.label,
     required this.selected,
-    required this.fill,
-    required this.line,
+    required this.color,
     required this.onTap,
   });
 
+  // Same look as the Expense / Income pills on the Add transaction screen.
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 44,
+      child: Container(
+        height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? fill : AppTheme.resolveColor(AppColors.paper),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? line : AppTheme.resolveColor(AppColors.border)),
+          color: selected ? color : color.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(21),
         ),
         child: Text(
           label,
-          style: AppTheme.body(12.5,
-              weight: FontWeight.w700,
-              color: selected ? AppTheme.resolveColor(AppColors.text) : AppTheme.resolveColor(AppColors.textMuted)),
+          style: AppTheme.body(
+            13,
+            weight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
       ),
     );

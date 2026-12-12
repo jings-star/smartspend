@@ -7,7 +7,6 @@ extension BudgetPeriodX on BudgetPeriod {
         BudgetPeriod.yearly => 'Yearly',
       };
 
-  /// Multiply a per-period amount by this to get a per-month amount.
   double get monthlyFactor => switch (this) {
         BudgetPeriod.weekly => 52 / 12,
         BudgetPeriod.monthly => 1,
@@ -17,7 +16,14 @@ extension BudgetPeriodX on BudgetPeriod {
 
 enum BudgetStatus { safe, warning, over }
 
-/// Allowed "alert at" percentages, shown as chips in the budget form.
+/// 50 / 30 / 20 budgeting style.
+enum BudgetGroup { need, want }
+
+extension BudgetGroupX on BudgetGroup {
+  String get label => this == BudgetGroup.need ? 'Needs' : 'Wants';
+}
+
+///  "alert at" percentages
 const budgetAlertThresholds = [50, 70, 80, 90];
 const defaultBudgetAlertThreshold = 90;
 
@@ -29,11 +35,11 @@ class Budget {
   final double spent;
   final bool alertEnabled;
 
-  /// Percent (50, 70, 80, 90) at which the budget turns to "warning".
   final int alertThreshold;
 
-  /// Optional amounts for weeks 1-4 of the month (set by the Weekly split page).
   final List<double>? weeklySplit;
+
+  final BudgetGroup? group;
 
   const Budget({
     required this.id,
@@ -44,6 +50,7 @@ class Budget {
     this.alertEnabled = true,
     this.alertThreshold = defaultBudgetAlertThreshold,
     this.weeklySplit,
+    this.group,
   });
 
   Budget copyWith({
@@ -54,6 +61,7 @@ class Budget {
     bool? alertEnabled,
     int? alertThreshold,
     List<double>? weeklySplit,
+    BudgetGroup? group,
   }) {
     return Budget(
       id: id,
@@ -64,6 +72,7 @@ class Budget {
       alertEnabled: alertEnabled ?? this.alertEnabled,
       alertThreshold: alertThreshold ?? this.alertThreshold,
       weeklySplit: weeklySplit ?? this.weeklySplit,
+      group: group ?? this.group,
     );
   }
 
@@ -73,8 +82,6 @@ class Budget {
 
   BudgetStatus get status {
     if (progress > 1) return BudgetStatus.over;
-    // Remove `alertEnabled &&` if you want the warning colour even when
-    // alerts are switched off.
     if (alertEnabled && progress >= alertThreshold / 100) {
       return BudgetStatus.warning;
     }

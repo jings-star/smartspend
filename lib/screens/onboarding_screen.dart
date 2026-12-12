@@ -12,12 +12,11 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/slim_progress_bar.dart';
+import '../utils/money_input_formatter.dart';
 
-/// First-time screens: 3 intro pages, then 7 short questions.
-/// The answers are saved as the user's defaults.
+
 class OnboardingScreen extends StatefulWidget {
-  /// Called when the user finishes or skips. If it is null the screen
-  /// closes itself with Navigator.pop (when it was pushed as a route).
+
   final VoidCallback? onFinished;
 
   const OnboardingScreen({super.key, this.onFinished});
@@ -27,8 +26,7 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _introCount = 3;
-  static const _totalPages = _introCount + 10;
+  static const _totalPages = 10;
 
   final _pageController = PageController();
   final _amountController = TextEditingController();
@@ -36,7 +34,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _page = 0;
   bool _saving = false;
 
-  // The answers
+
   String _role = 'Student';
   final Set<String> _incomeTypes = {};
   int _incomeDay = 1;
@@ -47,14 +45,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _currency = 'MYR';
   String _theme = 'Light';
   String _budgetStyle = '';
-  bool _styleChosen = false; // true once the user taps a style themselves
+  bool _styleChosen = false;
 
   @override
   void initState() {
     super.initState();
     final current = PreferencesStore.role.value;
     _role = OnboardingDefaults.roles.contains(current) ? current : 'Student';
-    // Start with the style that suits the user type. They can change it.
     _budgetStyle = UserTypeProfile.of(_role).suggestedBudgetStyle;
   }
 
@@ -70,20 +67,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Can the user press Continue on this page?
   bool get _canContinue {
     switch (_page) {
-      case 6:
+      case 3:
         return _incomeTypes.isNotEmpty;
-      case 7: // the amount is optional, but if typed it must be a number > 0
+      case 4:
         final text = _amountController.text.trim();
         return text.isEmpty || (double.tryParse(text) ?? 0) > 0;
-      case 8:
+      case 5:
         return _checkFrequency.isNotEmpty;
-      case 9:
+      case 6:
         return _leftoverHabit.isNotEmpty;
-      case 10:
+      case 7:
         return _budgetStyle.isNotEmpty;
-      case 11:
+      case 8:
         return _challenge.isNotEmpty;
-      case 12:
+      case 9:
         return _goal.isNotEmpty;
       default:
         return true;
@@ -146,11 +143,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           .timeout(const Duration(seconds: 8), onTimeout: () {});
 
       if (!skipped) {
-        // The selected role becomes the default shown on the profile.
         PreferencesStore.role.value = profile.role;
 
-        // Apply the chosen currency, theme and budgeting style, then save them
-        // (this is what the Preferences page shows).
+
         PreferencesStore.currency.value = profile.currency;
         PreferencesStore.theme.value = profile.theme;
         if (profile.budgetingStyle.isNotEmpty) {
@@ -158,11 +153,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         }
         unawaited(PreferencesStore.save());
 
-        // Add the categories that match this user (in the background).
         unawaited(() async {
           try {
-            // Preset categories for this type (Student / Working Adult) plus
-            // the extras from the answers (income types, tuition, rent...).
+
             await CategoryStore.instance.applyRole(
               profile.role,
               extras: OnboardingDefaults.categoriesFor(profile),
@@ -211,23 +204,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   List<Widget> _buildPages() {
     return [
-      // ----- intro -----
-      const _IntroPage(
-        icon: Icons.receipt_long_outlined,
-        title: 'Track every ringgit',
-        text: 'Log what you spend and earn in seconds, and see where your money goes.',
-      ),
-      const _IntroPage(
-        icon: Icons.auto_awesome,
-        title: 'Smart help, made for you',
-        text: 'Automatic categories, budget tips and insights that fit how you handle money.',
-      ),
-      const _IntroPage(
-        icon: Icons.savings_outlined,
-        title: 'Reach your goals',
-        text: 'Set budgets and savings goals. Answer a few quick questions and we will set things up for you.',
-      ),
-
       // ----- 1. role -----
       _QuestionPage(
         title: 'Which best describes you?',
@@ -279,12 +255,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             selected: _theme == 'Dark',
             onTap: () => setState(() => _theme = 'Dark'),
           ),
-          _ChoiceCard(
-            label: 'Match my device',
-            icon: Icons.brightness_auto_outlined,
-            selected: _theme == 'System',
-            onTap: () => setState(() => _theme = 'System'),
-          ),
         ],
       ),
 
@@ -315,6 +285,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [moneyFormatter],
             onChanged: (_) => setState(() {}),
             style: AppTheme.body(15),
             cursorColor: AppTheme.resolveColor(AppColors.terracotta),
@@ -500,9 +471,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                 child: PrimaryButton(
-                  label: isLast
-                      ? 'Finish'
-                      : (_page < _introCount ? 'Next' : 'Continue'),
+                  label: isLast ? 'Finish' : 'Continue',
                   loading: _saving,
                   onPressed: _canContinue ? _next : null,
                 ),
@@ -516,52 +485,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 // ---------------------------------------------------------------------------
-
-class _IntroPage extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String text;
-
-  const _IntroPage({
-    required this.icon,
-    required this.title,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 112,
-            height: 112,
-            decoration: BoxDecoration(
-              color: AppTheme.resolveColor(AppColors.terracottaTint),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 48, color: AppTheme.resolveColor(AppColors.terracottaDark)),
-          ),
-          const SizedBox(height: 32),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: AppTheme.heading(26),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: AppTheme.body(14, color: AppTheme.resolveColor(AppColors.textMuted))
-                .copyWith(height: 1.5),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _QuestionPage extends StatelessWidget {
   final String title;

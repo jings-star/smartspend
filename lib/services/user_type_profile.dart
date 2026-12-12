@@ -1,12 +1,4 @@
-/// One place that says how each user type is treated.
-///
-/// The role strings match PreferencesStore.role: 'Student' / 'Working Adult'.
-/// Income types and the starter categories already live in OnboardingDefaults,
-/// so this file only holds what was missing: the suggested budgeting style,
-/// the savings target and the recurring templates.
-///
-/// Template category names match the ones OnboardingDefaults creates for each
-/// user type (e.g. 'Rent', 'Loan Repayment', 'Phone & Data').
+
 library;
 
 class RecurringTemplate {
@@ -14,7 +6,6 @@ class RecurringTemplate {
   final String category;
   final bool isIncome;
 
-  /// Shown under the name. The amount is left empty on purpose: it is personal.
   final String hint;
 
   const RecurringTemplate(

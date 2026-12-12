@@ -5,10 +5,7 @@ import '../theme/app_theme.dart';
 import 'outline_action_button.dart';
 import 'primary_button.dart';
 
-/// Shows "Delete this recurring transaction?".
-/// Returns true only if the user taps Delete.
-///
-///   final ok = await showDeleteRecurringDialog(context);
+
 Future<bool> showDeleteRecurringDialog(BuildContext context) async {
   final result = await showDialog<bool>(
     context: context,

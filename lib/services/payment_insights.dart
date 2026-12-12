@@ -1,11 +1,7 @@
 import '../models/payment_method.dart';
 import '../utils/format_utils.dart';
 
-/// Makes short tips from the payment data.
-///
-/// This uses simple rules for now (no internet needed). Later you can
-/// replace [generate] with a real AI call (for example the Claude API),
-/// and the card on the screen will not need to change.
+
 class PaymentInsights {
   static List<String> generate(List<PaymentMethod> methods) {
     final spending = methods

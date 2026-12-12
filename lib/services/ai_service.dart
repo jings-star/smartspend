@@ -4,29 +4,39 @@ import 'package:http/http.dart' as http;
 
 import 'preferences_store.dart';
 
-// Chrome / Windows / iOS simulator: 127.0.0.1
-// Android emulator: 10.0.2.2
-// Real phone: your PC's IP, e.g. 'http://192.168.1.5:8000'
-String get baseUrl => kIsWeb
-    ? 'http://127.0.0.1:8000'
-    : (defaultTargetPlatform == TargetPlatform.android
-        ? 'http://10.0.2.2:8000'
-        : 'http://127.0.0.1:8000');
 
-Future<Map<String, dynamic>> categorize(String text, {String? userId}) async {
+String get baseUrl {
+  if (kIsWeb) return 'http://127.0.0.1:8000';
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    return 'http://10.0.2.2:8000';
+  }
+  return 'http://127.0.0.1:8000';
+}
+
+
+Future<Map<String, dynamic>> categorize(
+  String text, {
+  String? userId,
+  List<String>? expenseCategories,
+  List<String>? incomeCategories,
+}) async {
   final res = await http
       .post(
         Uri.parse('$baseUrl/categorize'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'text': text, 'user_id': userId}),
+        body: jsonEncode({
+          'text': text,
+          'user_id': userId,
+          if (expenseCategories != null) 'expense_categories': expenseCategories,
+          if (incomeCategories != null) 'income_categories': incomeCategories,
+        }),
       )
       .timeout(const Duration(seconds: 10));
   if (res.statusCode != 200) throw Exception(res.body);
   return jsonDecode(res.body) as Map<String, dynamic>;
 }
 
-/// Tell the server which category the user chose, so it remembers next time.
-/// Failures are ignored: learning must never block saving.
+
 Future<void> learnCategory(
     String userId, String title, String category,
     {String type = 'expense'}) async {
@@ -46,8 +56,7 @@ Future<void> learnCategory(
   } catch (_) {}
 }
 
-/// The role is read from PreferencesStore, so chat_screen.dart does not change.
-/// The server must read `user_type` for it to have any effect.
+
 Future<String> sendChat(String userId, String message, {String? userType}) async {
   final res = await http
       .post(
@@ -59,7 +68,7 @@ Future<String> sendChat(String userId, String message, {String? userType}) async
           'user_type': userType ?? PreferencesStore.role.value,
         }),
       )
-      .timeout(const Duration(seconds: 15));
+      .timeout(const Duration(seconds: 30));
   if (res.statusCode != 200) throw Exception(res.body);
   return jsonDecode(res.body)['reply'] as String;
 }
@@ -68,25 +77,20 @@ Future<String> sendChat(String userId, String message, {String? userType}) async
 // Financial profile (POST /profile)
 // ---------------------------------------------------------------------------
 
-/// This month's figures. Work them out from the transactions, then pass them in.
 class ProfileInput {
   final double monthlyIncome;
   final double monthlyExpenses;
 
-  /// Moved to savings / goals this month.
   final double monthlySavings;
 
-  /// This month's 'Loan Repayment' transactions.
   final double debtPayments;
 
-  /// Money already set aside as an emergency fund.
-  /// null = not tracked, so the server shows no emergency-fund metric.
+
   final double? emergencyFund;
 
   final Map<String, double> categorySpend;
 
-  /// Number of expense transactions this month. The server will not label
-  /// someone (it says "Getting Started") until there are enough of them.
+
   final int? expenseCount;
 
   const ProfileInput({
@@ -101,7 +105,7 @@ class ProfileInput {
 }
 
 class ProfileMetric {
-  final String key, label, status; // status: good | watch | risk | info
+  final String key, label, status;
   final double value;
   final double? target;
 
@@ -125,18 +129,25 @@ class ProfileMetric {
 class FinancialProfile {
   final String userType;
 
-  /// The profile type, e.g. "Balanced Saver". Judged by the server per user type.
   final String label;
 
-  /// One sentence that explains the label.
   final String summary;
   final List<ProfileMetric> metrics;
   final List<String> tips;
+
+  final List<String> budgetTips;
+
+
+  final String? recommendedStyle;
+  final String styleReason;
 
   const FinancialProfile({
     required this.userType,
     required this.metrics,
     required this.tips,
+    this.budgetTips = const [],
+    this.recommendedStyle,
+    this.styleReason = '',
     this.label = '',
     this.summary = '',
   });
@@ -150,11 +161,15 @@ class FinancialProfile {
             ProfileMetric.fromJson(m as Map<String, dynamic>),
         ],
         tips: [for (final t in (j['tips'] as List)) t as String],
+        budgetTips: [
+          for (final t in ((j['budget_tips'] as List?) ?? const [])) t as String,
+        ],
+        recommendedStyle: j['recommended_style'] as String?,
+        styleReason: (j['style_reason'] as String?) ?? '',
       );
 }
 
-/// Asks the server to judge this month's numbers for the user's type.
-/// Call it again after the role changes in Preferences.
+
 Future<FinancialProfile> fetchFinancialProfile(
   ProfileInput input, {
   String? userType,

@@ -6,11 +6,19 @@ import '../models/budget.dart';
 import '../models/recurring_transaction.dart'
     show categoryStyleFor, currencySymbol, formatMoney;
 import '../services/budget_store.dart';
+import '../services/financial_profile_store.dart';
+import '../services/budget_style_service.dart';
+import '../services/onboarding_repository.dart';
+import '../services/preferences_store.dart';
+import '../services/category_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/budget_assistant_sheet.dart';
 import '../widgets/budget_form_sheet.dart';
+import '../widgets/budget_style_card.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/round_back_button.dart';
+import '../widgets/style_recommendation_card.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -23,6 +31,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
   final _store = BudgetStore.instance;
   final _search = TextEditingController();
   bool _searching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FinancialProfileStore.start();
+  }
 
   @override
   void dispose() {
@@ -52,6 +66,57 @@ class _BudgetScreenState extends State<BudgetScreen> {
     showBudgetFormSheet(context);
   }
 
+  /// Swipe a budget to the left to delete it
+  Widget _swipeToDelete(Budget b) {
+    return Dismissible(
+      key: ValueKey('budget-${b.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: AppTheme.resolveColor(AppColors.coral),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 22),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.delete_outline, color: Colors.white, size: 22),
+            const SizedBox(width: 6),
+            Text(
+              'Delete',
+              style: AppTheme.body(
+                13,
+                weight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+      // The row is removed by the store's update (not by the swipe itself),
+      // so we delete here and answer false: the list then rebuilds without it.
+      confirmDismiss: (_) async {
+        final messenger = ScaffoldMessenger.of(context);
+        final ok = await showConfirmDeleteDialog(
+          context,
+          title: 'Delete this budget?',
+          message: "This can't be undone. Transactions already\n"
+              "logged under this category won't be affected.",
+        );
+        if (!ok) return false;
+        _store.delete(b.id);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Budget deleted',
+              style: AppTheme.body(13, color: Colors.white),
+            ),
+          ),
+        );
+        return false;
+      },
+      child: _BudgetRow(budget: b),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -66,7 +131,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
       ),
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: Listenable.merge([_store, _search]),
+          listenable: Listenable.merge([
+            _store,
+            _search,
+            PreferencesStore.budgetStyle,
+            PreferencesStore.savingsPercent,
+            PreferencesStore.savedMonths,
+            OnboardingRepository.instance,
+          ]),
           builder: (context, _) {
             final all = _store.items;
             final q = _search.text.trim().toLowerCase();
@@ -89,6 +161,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 ],
                 const SizedBox(height: 16),
                 _SummaryCard(budgets: all),
+                const SizedBox(height: 12),
+                BudgetStyleCard(budgets: all),
+                // AI budget style recommender (from the K-Means profile).
+                const StyleRecommendationCard(),
                 const SizedBox(height: 22),
                 Padding(
                   padding: const EdgeInsets.only(left: 4, bottom: 10),
@@ -113,6 +189,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   )
                 else
                   Container(
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       color: AppTheme.resolveColor(AppColors.paper),
                       borderRadius: BorderRadius.circular(22),
@@ -123,7 +200,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     child: Column(
                       children: [
                         for (int i = 0; i < shown.length; i++) ...[
-                          _BudgetRow(budget: shown[i]),
+                          _swipeToDelete(shown[i]),
                           if (i != shown.length - 1)
                             Divider(
                               height: 1,
@@ -191,10 +268,10 @@ class _TopBar extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: RoundBackButton(),
-          ),
+//           const Align(
+//             alignment: Alignment.centerLeft,
+//             child: RoundBackButton(),
+//           ),
           Text('Budgets', style: AppTheme.heading(20)),
           Align(
             alignment: Alignment.centerRight,
@@ -413,6 +490,10 @@ class _BudgetRow extends StatelessWidget {
     final style = categoryStyleFor(budget.category);
     final color = _statusColor(budget.status);
     final symbol = currencySymbol();
+    final envelope = BudgetStyleService.current == BudgetStyle.envelope;
+    final groupText = BudgetStyleService.current == BudgetStyle.rule503020
+        ? ' · ${BudgetStyleService.groupOfBudget(budget).label}'
+        : '';
 
     return InkWell(
       borderRadius: BorderRadius.circular(22),
@@ -430,7 +511,11 @@ class _BudgetRow extends StatelessWidget {
                     color: style.tint,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(style.icon, size: 20, color: style.ink),
+                  alignment: Alignment.center,
+                  child: Text(
+                    CategoryStore.instance.emojiFor(budget.category),
+                    style: const TextStyle(fontSize: 20),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -445,7 +530,7 @@ class _BudgetRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${budget.period.label} budget',
+                        '${budget.period.label} budget$groupText',
                         style: AppTheme.body(
                           10.5,
                           color: AppTheme.resolveColor(AppColors.textMuted),
@@ -456,7 +541,9 @@ class _BudgetRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Column(
+                envelope
+                    ? _EnvelopeRight(budget: budget)
+                    : Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text.rich(
@@ -502,9 +589,91 @@ class _BudgetRow extends StatelessWidget {
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
+            if (BudgetStore.instance.weekStatus(budget) != null) ...[
+              const SizedBox(height: 8),
+              _WeekLine(budget: budget),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Envelope Method
+class _EnvelopeRight extends StatelessWidget {
+  final Budget budget;
+  const _EnvelopeRight({required this.budget});
+
+  @override
+  Widget build(BuildContext context) {
+    final symbol = currencySymbol();
+    final left = budget.amount - budget.spent;
+    final empty = budget.progress >= 1;
+    final color = empty
+        ? AppTheme.resolveColor(AppColors.coral)
+        : _statusColor(budget.status);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          left >= 0
+              ? '$symbol ${formatMoney(left)} left'
+              : '$symbol ${formatMoney(-left)} over',
+          style: AppTheme.body(12.5, weight: FontWeight.w800, color: color),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          empty ? 'EMPTY' : 'of $symbol ${formatMoney(budget.amount)}',
+          style: AppTheme.body(
+            10.5,
+            weight: FontWeight.w700,
+            color: empty ? color : AppTheme.resolveColor(AppColors.textMuted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+///  weekly split.
+class _WeekLine extends StatelessWidget {
+  final Budget budget;
+  const _WeekLine({required this.budget});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = BudgetStore.instance;
+    final alloc = store.weekAllocation(budget) ?? 0;
+    final spent = store.weekSpent(budget);
+    final status = store.weekStatus(budget) ?? BudgetStatus.safe;
+    final left = alloc - spent;
+    final symbol = currencySymbol();
+    final week = BudgetStore.weekIndexOf(DateTime.now()) + 1;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          'Week $week',
+          style: AppTheme.body(
+            10.5,
+            weight: FontWeight.w600,
+            color: AppTheme.resolveColor(AppColors.textMuted),
+          ),
+        ),
+        Text(
+          left >= 0
+              ? '$symbol ${formatMoney(left)} left this week'
+              : '$symbol ${formatMoney(-left)} over this week',
+          style: AppTheme.body(
+            10.5,
+            weight: FontWeight.w700,
+            color: _statusColor(status),
+          ),
+        ),
+      ],
     );
   }
 }

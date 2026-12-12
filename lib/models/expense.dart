@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Example model. Rename/extend the fields to match your own app.
 class Expense {
   final String id;
   final String title;

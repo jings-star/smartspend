@@ -111,39 +111,177 @@ Future<DateTime?> showMonthSheet(
     context,
     (ctx) => SheetShell(
       title: 'Choose month',
-      child: Column(children: [
-        for (final m in months)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: GestureDetector(
-              onTap: () => Navigator.pop(ctx, m),
-              child: Container(
-                height: 46,
-                width: double.infinity,
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: sameMonth(m, selected)
-                      ? AppTheme.resolveColor(AppColors.terracotta)
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                      color: sameMonth(m, selected)
-                          ? AppTheme.resolveColor(AppColors.terracotta)
-                          : AppTheme.resolveColor(AppColors.border)),
-                ),
-                child: Text(monthShortYear(m),
-                    style: AppTheme.body(13,
-                        weight: FontWeight.w800,
-                        color: sameMonth(m, selected)
-                            ? Colors.white
-                            : AppTheme.resolveColor(AppColors.text))),
-              ),
-            ),
-          ),
-      ]),
+      child: _MonthPicker(months: months, selected: selected),
     ),
   );
+}
+
+/// Calendar-style picker: shows the 12 months of one year. Tap the year to
+/// switch to a year list. Months with no entry in [months] are greyed out.
+class _MonthPicker extends StatefulWidget {
+  const _MonthPicker({required this.months, required this.selected});
+  final List<DateTime> months;
+  final DateTime selected;
+
+  @override
+  State<_MonthPicker> createState() => _MonthPickerState();
+}
+
+class _MonthPickerState extends State<_MonthPicker> {
+  late int _year = widget.selected.year;
+  bool _pickingYear = false;
+
+  int get _minYear => widget.months.isEmpty
+      ? widget.selected.year
+      : widget.months.first.year;
+  int get _maxYear => widget.months.isEmpty
+      ? widget.selected.year
+      : widget.months.last.year;
+
+  bool _available(DateTime m) => widget.months.any((x) => sameMonth(x, m));
+
+  Widget _arrow(IconData icon, VoidCallback? onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: onTap == null
+              ? AppTheme.resolveColor(AppColors.textFaint)
+              : AppTheme.resolveColor(AppColors.text),
+        ),
+      ),
+    );
+  }
+
+  Widget _cell({
+    required String label,
+    required bool selected,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    final terracotta = AppTheme.resolveColor(AppColors.terracotta);
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? terracotta : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected
+                ? terracotta
+                : AppTheme.resolveColor(AppColors.border),
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTheme.body(
+            13,
+            weight: FontWeight.w800,
+            color: selected
+                ? Colors.white
+                : enabled
+                    ? AppTheme.resolveColor(AppColors.text)
+                    : AppTheme.resolveColor(AppColors.textFaint),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final years = [for (var y = _minYear; y <= _maxYear; y++) y];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Year row: arrows + tappable year.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _arrow(
+              Icons.chevron_left,
+              !_pickingYear && _year > _minYear
+                  ? () => setState(() => _year--)
+                  : null,
+            ),
+            GestureDetector(
+              onTap: () => setState(() => _pickingYear = !_pickingYear),
+              child: Row(
+                children: [
+                  Text('$_year',
+                      style: AppTheme.body(16, weight: FontWeight.w800)),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _pickingYear ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: AppTheme.resolveColor(AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            _arrow(
+              Icons.chevron_right,
+              !_pickingYear && _year < _maxYear
+                  ? () => setState(() => _year++)
+                  : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (_pickingYear)
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.0,
+            children: [
+              for (final y in years)
+                _cell(
+                  label: '$y',
+                  selected: y == _year,
+                  enabled: true,
+                  onTap: () => setState(() {
+                    _year = y;
+                    _pickingYear = false;
+                  }),
+                ),
+            ],
+          )
+        else
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.0,
+            children: [
+              for (var m = 1; m <= 12; m++)
+                _cell(
+                  label: monthShort(DateTime(_year, m)),
+                  selected: sameMonth(DateTime(_year, m), widget.selected),
+                  enabled: _available(DateTime(_year, m)),
+                  onTap: () => Navigator.pop(context, DateTime(_year, m)),
+                ),
+            ],
+          ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------

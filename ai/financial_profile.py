@@ -23,6 +23,8 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
 
+import profile_cluster  # K-Means profile (falls back to the rules if unavailable)
+
 router = APIRouter()
 
 
@@ -106,7 +108,50 @@ class ProfileResponse(BaseModel):
     label: str  # the profile type, e.g. "Balanced Saver"
     summary: str  # one sentence that explains the label
     metrics: list[Metric]
-    tips: list[str]
+    tips: list[str]  # profile advice (savings, emergency fund, debt)
+    budget_tips: list[str] = []  # spending-plan advice, shown on the Budget screen
+    # Budgeting style that suits this profile (None = not enough data yet).
+    recommended_style: str | None = None
+    style_reason: str = ""
+    method: str = "rules"  # "kmeans" when the AI model chose the label
+
+
+# ---------------------------------------------------------------------------
+# Budget style recommender.
+# The K-Means model decides the spending PROFILE (the label). This table, which
+# is my own design and not learned from data, maps each profile to the
+# budgeting style that usually helps that kind of spender. The style names must
+# match PreferencesStore.budgetStyles in the Flutter app exactly.
+# ---------------------------------------------------------------------------
+STYLE_FOR_LABEL = {
+    "Super Saver": "Pay Yourself First",
+    "Balanced Saver": "50 / 30 / 20 Rule",
+    "Steady Spender": "Zero-Based Budgeting",
+    "Big Spender": "Envelope Method",
+    "Overspender": "Envelope Method",
+    "Debt-Heavy": "Zero-Based Budgeting",
+}
+
+STYLE_REASON = {
+    "Super Saver": "You already save a lot. Pay Yourself First locks that saving "
+                   "in before you spend anything.",
+    "Balanced Saver": "Your saving and spending are in balance. The 50/30/20 rule "
+                      "keeps that split steady every month.",
+    "Steady Spender": "Most of your money goes out each month. Zero-Based Budgeting "
+                      "gives every bit of income a job, so more can go to savings.",
+    "Big Spender": "Very little is left each month. Envelope budgeting sets a fixed "
+                   "amount per category, and when it is empty you stop spending.",
+    "Overspender": "You spent more than you had. Envelope budgeting puts a hard "
+                   "limit on every category so it cannot happen again.",
+    "Debt-Heavy": "Debt takes a large share of your money. Zero-Based Budgeting "
+                  "plans every bit of income, including your repayments.",
+}
+
+
+def recommend_style(label: str) -> tuple[str | None, str]:
+    """Profile label -> (budgeting style, one-sentence reason)."""
+    style = STYLE_FOR_LABEL.get(label)
+    return style, (STYLE_REASON.get(label, "") if style else "")
 
 
 def _money(cur: str, x: float) -> str:
@@ -122,6 +167,7 @@ def build_profile(req: ProfileRequest) -> ProfileResponse:
     income, spend, cur = req.monthly_income, req.monthly_expenses, req.currency
     metrics: list[Metric] = []
     tips: list[str] = []
+    budget_tips: list[str] = []
 
     if income <= 0:
         tips.append("Add your monthly income so these tips can be personal to you.")
@@ -160,15 +206,46 @@ def build_profile(req: ProfileRequest) -> ProfileResponse:
         top = (name, amount, amount / spend)
 
     if req.user_type is UserType.student:
-        _student(req, rate, target, top, metrics, tips)
+        _student(req, rate, target, top, metrics, tips, budget_tips)
     else:
         _working_adult(req, rate, target, rules, metrics, tips)
 
     if not tips:
         tips.append("You are on track this month. Keep it up.")
-    label, summary = _classify(req, rate, rules)
+    label, summary, method = _classify_ai(req, rate, rules)
+    style, style_reason = recommend_style(label)
     return ProfileResponse(user_type=req.user_type, label=label, summary=summary,
-                           metrics=metrics, tips=tips)
+                           metrics=metrics, tips=tips, budget_tips=budget_tips,
+                           recommended_style=style, style_reason=style_reason,
+                           method=method)
+
+
+def _classify_ai(req: ProfileRequest, rate: float, rules: dict) -> tuple[str, str, str]:
+    """Label from the K-Means model (same model for Student and Working Adult).
+    Any problem -> the old rule-based label, so /profile never breaks."""
+    income, spend = req.monthly_income, req.monthly_expenses
+    adult = req.user_type is UserType.working_adult
+    who = "income" if adult else "allowance"
+
+    features = profile_cluster.make_features(
+        income, spend, req.monthly_savings, req.debt_payments, req.category_spend)
+    result = profile_cluster.classify(features, who)
+    if result is None:
+        return (*_classify(req, rate, rules), "rules")
+
+    label, summary = result
+    # Keep the old rule: a thin emergency fund holds a working adult back from the top label.
+    if (adult and label == "Super Saver" and spend > 0
+            and req.emergency_fund is not None
+            and req.emergency_fund / spend < rules["emergency_months_min"]):
+        label = "Balanced Saver"
+        summary = SUMMARY_FALLBACK_THIN_FUND.format(s=round(rate * 100))
+    return label, summary, "kmeans"
+
+
+SUMMARY_FALLBACK_THIN_FUND = (
+    "You save {s}% of your income, but your emergency fund is still thin."
+)
 
 
 def _classify(req: ProfileRequest, rate: float, rules: dict) -> tuple[str, str]:
@@ -209,7 +286,7 @@ def _classify(req: ProfileRequest, rate: float, rules: dict) -> tuple[str, str]:
     )
 
 
-def _student(req, rate, target, top, metrics, tips):
+def _student(req, rate, target, top, metrics, tips, budget_tips):
     cur, income = req.currency, req.monthly_income
 
     # Money left each week after paying yourself first.
@@ -222,13 +299,14 @@ def _student(req, rate, target, top, metrics, tips):
             f"Aim to move {_money(cur, income * target)} ({_pct(target)}) into savings "
             "the day your allowance arrives, then spend what is left."
         )
-    tips.append(
+    # These two are spending-plan advice, so the app shows them on the Budget screen.
+    budget_tips.append(
         f"To stretch your allowance, plan on about {_money(cur, weekly)} a week "
         "for everything else."
     )
     if top and top[2] > 0.40:
-        tips.append(
-            f"{top[0]} is {_pct(top[2])} of your spending. A weekly cap of "
+        budget_tips.append(
+            f"Spending on {top[0]} is {_pct(top[2])} of your total. A weekly cap of "
             f"{_money(cur, top[1] / 4.33 * 0.8)} would trim it by about 20%."
         )
 

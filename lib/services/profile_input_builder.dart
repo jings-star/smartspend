@@ -1,22 +1,10 @@
 import '../models/transaction_item.dart';
 import 'ai_service.dart';
 
-/// Category whose total counts as "debt payments" for working adults.
-/// OnboardingDefaults creates it for them (and for students who want to
-/// pay off debt).
+
 const String kDebtCategory = 'Loan Repayment';
 
-/// Works out this month's figures from the user's transactions.
-///
-///   final input = buildProfileInput(TransactionRepository.instance.items);
-///
-/// - income / expenses : sums of this calendar month
-/// - savings           : what was left over (income - expenses, never below 0).
-///                       Transactions have no "saved" type yet, so this is the
-///                       best estimate. Replace it if you track goal deposits.
-/// - debtPayments      : this month's expenses in [kDebtCategory]
-/// - emergencyFund     : not tracked anywhere yet; pass it in when you have it.
-///                       null means the server skips that metric.
+
 ProfileInput buildProfileInput(
   List<TransactionItem> items, {
   DateTime? now,

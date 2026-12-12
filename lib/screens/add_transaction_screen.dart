@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../models/payment_method.dart';
 import '../models/transaction_item.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/payment_method_picker.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/split_sheet.dart';
 import '../services/category_helper.dart';
 import '../services/category_store.dart';
 import '../services/currency_data.dart';
+import '../services/payment_repository.dart';
 import '../services/transaction_repository.dart';
+import '../services/receipt_scanner.dart';
+import '../utils/money_input_formatter.dart';
 
 const _months = [
   'Jan',
@@ -24,13 +31,15 @@ const _months = [
   'Dec',
 ];
 
-/// Full-entry form. Pops with a `List<TransactionItem>` (1 item, or one per
-/// split line) when saved.
+/// Full-entry form
 class AddTransactionScreen extends StatefulWidget {
-  /// Transactions already saved. Used to warn about possible duplicates.
+  /// check possible duplicates
   final List<TransactionItem> existing;
 
-  const AddTransactionScreen({super.key, this.existing = const []});
+  final ReceiptData? prefill;
+
+  const AddTransactionScreen(
+      {super.key, this.existing = const [], this.prefill});
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -40,15 +49,29 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   TxType _type = TxType.expense;
   final _amountCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
+  bool _categoryByUser = false;
+  Timer? _aiDebounce;
   DateTime _date = DateTime.now();
   String? _category;
-  String? _payment;
+  PaymentMethod? _method = PaymentRepository.instance.defaultMethod;
   bool _split = false;
   final List<SplitLine> _splits = [];
 
   @override
+  void initState() {
+    super.initState();
+    final r = widget.prefill;
+    if (r == null) return;
+    if (r.total != null) _amountCtrl.text = _fmtAmt(r.total!);
+    if (r.merchant != null) _notesCtrl.text = r.merchant!;
+    if (r.date != null) _date = r.date!;
+    if (r.merchant != null) _suggestFromNote();
+  }
+
+  @override
   void dispose() {
     _amountCtrl.dispose();
+    _aiDebounce?.cancel();
     _notesCtrl.dispose();
     super.dispose();
   }
@@ -147,7 +170,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
-  /// Add (index == null) or edit (index given) a split via the bottom sheet.
   Future<void> _openSplitSheet({int? index}) async {
     final result = await showSplitSheet(
       context,
@@ -174,37 +196,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  /// A saved transaction counts as a duplicate when it has the same day,
-  /// type and amount as the new one.
+  /// check duplicate transaction
   bool _isDuplicate(TransactionItem a, TransactionItem b) =>
       _sameDay(a.date, b.date) &&
       a.type == b.type &&
       (a.amount - b.amount).abs() < 0.005;
 
-  /// Runs when the user finishes typing in Notes (e.g. "Starbucks RM18.50").
   Future<void> _suggestFromNote() async {
     final text = _notesCtrl.text.trim();
-    if (text.isEmpty || _category != null) return; // don't override the user's choice
+    if (text.isEmpty || _category != null) return;
 
     final r = await suggestFromText(text);
     if (!mounted) return;
 
-    // Server unreachable: still guess from keywords on this phone.
-    if (r == null) {
-      final guess = CategoryStore.instance
-          .suggestFromKeywords(text, _type == TxType.expense);
-      if (guess != null && _category == null) {
-        setState(() => _category = guess);
-      }
-      return;
-    }
+    if (r == null) return;
 
     final newType = r['type'] == 'income' ? TxType.income : TxType.expense;
     final cats = CategoryStore.instance.names(newType == TxType.expense);
-    // Server answer first, then a keyword match if the server had none.
-    final cat = (r['category'] as String?) ??
-        CategoryStore.instance
-            .suggestFromKeywords(text, newType == TxType.expense);
+    final cat = r['category'] as String?;
     final amt = r['amount'];
     final title = (r['title'] as String?)?.trim() ?? '';
 
@@ -213,7 +222,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (cat != null && cats.contains(cat)) _category = cat;
       if (amt != null && _amountCtrl.text.trim().isEmpty && !_amountLocked) {
         _amountCtrl.text = _fmtAmt((amt as num).toDouble());
-        if (title.isNotEmpty) _notesCtrl.text = title; // "Starbucks RM18.50" becomes "Starbucks"
+        if (title.isNotEmpty) _notesCtrl.text = title;
       }
     });
   }
@@ -228,45 +237,50 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       _snack('Select a category');
       return;
     }
-    if (_payment == null) {
+    if (_method == null) {
       _snack('Select a payment method');
       return;
     }
 
     final note = _notesCtrl.text.trim();
-    final base = DateTime.now().microsecondsSinceEpoch;
+    final ids = TransactionRepository.instance
+        .nextIds(_split && _splits.isNotEmpty ? _splits.length : 1);
     final items = <TransactionItem>[];
 
     if (_split && _splits.isNotEmpty) {
       for (int i = 0; i < _splits.length; i++) {
         items.add(
           TransactionItem(
-            id: '${base}_$i',
+            id: ids[i],
+            splitGroupId: ids.first,
+            splitTitle: note.isEmpty ? _category! : note,
             title: _splits[i].label,
             category: _category!,
             amount: _splits[i].amount,
             type: _type,
             date: _date,
-            paymentMethod: _payment!,
+            paymentMethod: _method!.title,
+            paymentMethodId: _method!.id,
+            receiptPath: widget.prefill?.imagePath,
           ),
         );
       }
     } else {
       items.add(
         TransactionItem(
-          id: '$base',
+          id: ids.first,
           title: note.isEmpty ? _category! : note,
           category: _category!,
           amount: total,
           type: _type,
           date: _date,
-          paymentMethod: _payment!,
+          paymentMethod: _method!.title,
+          paymentMethodId: _method!.id,
+          receiptPath: widget.prefill?.imagePath,
         ),
       );
     }
 
-    // Duplicate check: use the list passed in, or read the saved
-    // transactions directly so it works wherever this screen is opened from.
     final saved = widget.existing.isNotEmpty
         ? widget.existing
         : TransactionRepository.instance.items;
@@ -295,13 +309,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
     }
 
+    // Teach the AI model the category the user chose for this note.
+    if (note.isNotEmpty && _categoryByUser) {
+      rememberCategory(note, _category!, income: _type == TxType.income);
+    }
+
     Navigator.pop(context, items);
   }
 
   @override
   Widget build(BuildContext context) {
     final isExpense = _type == TxType.expense;
-    // Shared list: whatever the user set up on the Categories page.
     final categories = CategoryStore.instance.names(isExpense);
 
     return Scaffold(
@@ -374,6 +392,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      inputFormatters: [moneyFormatter],
                       style: AppTheme.body(
                         14,
                         weight: FontWeight.w700,
@@ -410,7 +429,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         categories,
                         emoji: true,
                       );
-                      if (c != null) setState(() => _category = c);
+                      if (c != null) {
+                        setState(() {
+                          _category = c;
+                          _categoryByUser = true;
+                        });
+                      }
                     },
                     child: _value(
                       _category ?? 'Select category',
@@ -420,15 +444,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   _FieldBox(
                     label: 'PAYMENT METHOD',
                     onTap: () async {
-                      final p = await _pickFromList(
-                        'Payment method',
-                        kPaymentMethods,
+                      final p = await showPaymentMethodPicker(
+                        context,
+                        selectedId: _method?.id,
                       );
-                      if (p != null) setState(() => _payment = p);
+                      if (p != null) setState(() => _method = p);
                     },
                     child: _value(
-                      _payment ?? 'Select method',
-                      filled: _payment != null,
+                      _method?.title ?? 'Select method',
+                      filled: _method != null,
                     ),
                   ),
                   _FieldBox(
@@ -436,6 +460,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     stacked: true,
                     child: TextField(
                       controller: _notesCtrl,
+                      onChanged: (_) {
+                        _aiDebounce?.cancel();
+                        _aiDebounce = Timer(
+                          const Duration(milliseconds: 700),
+                          _suggestFromNote,
+                        );
+                      },
                       minLines: 1,
                       maxLines: 3,
                       style: AppTheme.body(14, weight: FontWeight.w600),
@@ -490,6 +521,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void _setType(TxType t) => setState(() {
     _type = t;
     _category = null; // category lists differ per type
+    _categoryByUser = false;
   });
 
   Widget _typePill(
@@ -675,7 +707,7 @@ class _FieldBox extends StatelessWidget {
   }
 }
 
-/// Returns `true` for "Continue Save", `false` for "Discard this entry".
+
 Future<bool?> showDuplicateDialog(
   BuildContext context, {
   required List<TransactionItem> existing,

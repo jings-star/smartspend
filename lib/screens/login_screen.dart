@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 // import 'package:smartspend/screens/transactions_screen.dart';
 
+import '../services/app_entry_preferences.dart';
 import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -12,6 +13,7 @@ import '../widgets/or_divider.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/round_back_button.dart';
 import 'forgot_password_screen.dart';
+import 'landing_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -39,6 +41,26 @@ class _LoginScreenState extends State<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+
+  Future<void> _goBack() async {
+    if (_loading) return;
+    final navigator = Navigator.of(context);
+
+    if (navigator.canPop()) {
+      // The guest banner switched the entry choice to "account" when it
+      // opened this page. Give the guest mode back.
+      await AppEntryPreferences.chooseGuest();
+      if (!mounted) return;
+      navigator.pop();
+    } else {
+      await AppEntryPreferences.resetChoice();
+      if (!mounted) return;
+      navigator.pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const LandingScreen()),
+      );
+    }
+  }
+
   Future<void> _signIn() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -58,21 +80,31 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  bool _googleLoading = false;
+
   Future<void> _googleSignIn() async {
+    if (_googleLoading) return;
+    setState(() => _googleLoading = true);
     try {
       final signedIn = await _auth.signInWithGoogle();
-      if (!signedIn || !mounted) return; // user closed the window
-      // Close Login/Register. AuthGate then shows the app.
+      if (!signedIn || !mounted) return;
       Navigator.popUntil(context, (route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
       _showMessage(e.toString());
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack();
+      },
+      child: Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -85,9 +117,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SizedBox(height: 12),
-                      const Align(
+                      Align(
                         alignment: Alignment.centerLeft,
-                        child: RoundBackButton(),
+                        child: RoundBackButton(onTap: _goBack),
                       ),
                       const SizedBox(height: 28),
                       Text(
@@ -167,6 +199,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

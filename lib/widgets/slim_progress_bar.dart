@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// A thin bar that fills from the LEFT. value: 0.0 (empty) to 1.0 (full).
 class SlimProgressBar extends StatelessWidget {
   final double value;
   final Color color;

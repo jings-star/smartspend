@@ -1,14 +1,67 @@
 import 'package:flutter/material.dart';
+import '../services/category_store.dart';
 
-enum GoalCategory {
-  emergency('🛟', Color(0xFFEBDCD3)),
-  travel('✈️', Color(0xFFDDE6F3)),
-  gadget('💻', Color(0xFFDDEBE0)),
-  education('🎓', Color(0xFFE4DDF3));
 
+class GoalCategory {
+  final String name;
   final String emoji;
-  final Color tint;
-  const GoalCategory(this.emoji, this.tint);
+  const GoalCategory(this.name, this.emoji);
+
+  static const GoalCategory fallback = GoalCategory('Other', '📦');
+
+  static const List<Color> _tints = [
+    Color(0xFFEBDCD3),
+    Color(0xFFDDE6F3),
+    Color(0xFFDDEBE0),
+    Color(0xFFE4DDF3),
+    Color(0xFFF1E4C3),
+    Color(0xFFF5DCD3),
+  ];
+
+  Color get tint {
+    var h = 0;
+    for (final c in name.toLowerCase().codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return _tints[h % _tints.length];
+  }
+
+  static List<GoalCategory> get values {
+    final store = CategoryStore.instance;
+    final list = [
+      for (final c in store.list(true))
+        GoalCategory(c.name, store.emojiFor(c.name)),
+    ];
+    return list.isEmpty ? [fallback] : list;
+  }
+
+
+  static GoalCategory fromStored({String? name, String? emoji}) {
+    final all = values;
+    if (name != null && name.isNotEmpty) {
+      for (final c in all) {
+        if (c.name.toLowerCase() == name.toLowerCase()) return c;
+      }
+    }
+    if (emoji != null && emoji.isNotEmpty) {
+      for (final c in all) {
+        if (c.emoji == emoji) return c;
+      }
+    }
+
+    final label = (name == null || name.isEmpty)
+        ? fallback.name
+        : name[0].toUpperCase() + name.substring(1);
+    return GoalCategory(label, (emoji == null || emoji.isEmpty) ? fallback.emoji : emoji);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GoalCategory &&
+      other.name.toLowerCase() == name.toLowerCase();
+
+  @override
+  int get hashCode => name.toLowerCase().hashCode;
 }
 
 class SavingsGoal {
@@ -38,7 +91,6 @@ class SavingsGoal {
   double get remaining =>
       (target - saved).clamp(0.0, double.infinity).toDouble();
 
-  /// Whole months from now until the target month (minimum 1).
   int get monthsLeft {
     final now = DateTime.now();
     final m = (targetDate.year - now.year) * 12 + targetDate.month - now.month;
@@ -54,61 +106,43 @@ class SavingsGoal {
     double? saved,
     DateTime? targetDate,
     DateTime? completedDate,
-  }) =>
-      SavingsGoal(
-        id: id,
-        name: name ?? this.name,
-        category: category ?? this.category,
-        target: target ?? this.target,
-        saved: saved ?? this.saved,
-        targetDate: targetDate ?? this.targetDate,
-        completedDate: completedDate ?? this.completedDate,
-      );
+  }) => SavingsGoal(
+    id: id,
+    name: name ?? this.name,
+    category: category ?? this.category,
+    target: target ?? this.target,
+    saved: saved ?? this.saved,
+    targetDate: targetDate ?? this.targetDate,
+    completedDate: completedDate ?? this.completedDate,
+  );
 }
 
 const _mon = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
-/// "Dec 2026"
 String fmtMonthYear(DateTime d) => '${_mon[d.month - 1]} ${d.year}';
 
-/// "RM5,000" (no decimals when whole)
+String fmtDate(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
+
 String fmtRm(double v) {
   final whole = v == v.roundToDouble();
   final s = whole ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
   final parts = s.split('.');
   final intPart = parts[0].replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    RegExp(r'(\d)(?=(\d{3})+$)'),
+    (m) => '${m[1]},',
+  );
   return 'RM$intPart${parts.length > 1 ? '.${parts[1]}' : ''}';
 }
-
-/// TODO: replace with your service / database.
-final List<SavingsGoal> sampleGoals = [
-  SavingsGoal(
-    id: 'g1',
-    name: 'Emergency Fund',
-    category: GoalCategory.emergency,
-    target: 5000,
-    saved: 3250,
-    targetDate: DateTime(2026, 12),
-  ),
-  SavingsGoal(
-    id: 'g2',
-    name: 'Japan Trip',
-    category: GoalCategory.travel,
-    target: 3200,
-    saved: 896,
-    targetDate: DateTime(2027, 3),
-  ),
-  SavingsGoal(
-    id: 'g3',
-    name: 'New Laptop',
-    category: GoalCategory.gadget,
-    target: 4000,
-    saved: 4000,
-    targetDate: DateTime(2026, 6),
-    completedDate: DateTime(2026, 6),
-  ),
-];

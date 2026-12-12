@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/recurring_transaction.dart';
+import '../services/category_store.dart';
 import '../services/recurring_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/delete_recurring_dialog.dart';
 import '../widgets/recurring_form_sheet.dart';
 import '../widgets/round_back_button.dart';
 
@@ -283,6 +285,55 @@ class _Section extends StatelessWidget {
   final List<RecurringTransaction> items;
   const _Section({required this.title, required this.items});
 
+  /// Swipe a recurring item to the left to delete it (asks first, like the
+  /// Delete button inside the Edit recurring transaction sheet).
+  Widget _swipeToDelete(BuildContext context, RecurringTransaction t) {
+    return Dismissible(
+      key: ValueKey('recurring-${t.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: AppTheme.resolveColor(AppColors.coral),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 22),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.delete_outline, color: Colors.white, size: 22),
+            const SizedBox(width: 6),
+            Text(
+              'Delete',
+              style: AppTheme.body(
+                13,
+                weight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+      // The row disappears when the store updates (not from the swipe itself),
+      // so we delete here and answer false.
+      confirmDismiss: (_) async {
+        final messenger = ScaffoldMessenger.of(context);
+        final ok = await showDeleteRecurringDialog(context);
+        if (!ok) return false;
+        RecurringStore.instance.delete(t.id).catchError((Object e) {
+          debugPrint('Could not delete recurring transaction: $e');
+        });
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Recurring transaction deleted',
+              style: AppTheme.body(13, color: Colors.white),
+            ),
+          ),
+        );
+        return false;
+      },
+      child: _TxRow(item: t),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -299,6 +350,7 @@ class _Section extends StatelessWidget {
             ),
           ),
           Container(
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: AppTheme.resolveColor(AppColors.paper),
               borderRadius: BorderRadius.circular(22),
@@ -307,7 +359,7 @@ class _Section extends StatelessWidget {
             child: Column(
               children: [
                 for (int i = 0; i < items.length; i++) ...[
-                  _TxRow(item: items[i]),
+                  _swipeToDelete(context, items[i]),
                   if (i != items.length - 1)
                     Divider(height: 1, color: AppTheme.resolveColor(AppColors.border)),
                 ],
@@ -343,7 +395,11 @@ class _TxRow extends StatelessWidget {
                 color: style.tint,
                 shape: BoxShape.circle,
               ),
-              child: Icon(style.icon, size: 20, color: style.ink),
+              alignment: Alignment.center,
+              child: Text(
+                CategoryStore.instance.emojiFor(item.category),
+                style: const TextStyle(fontSize: 20),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(

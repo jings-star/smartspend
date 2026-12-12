@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import '../models/savings_goal.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../utils/money_input_formatter.dart';
 
-/// "Create new goal" sheet (Image 4.1.3). Pass [initial] to edit.
-/// Returns the new / updated goal, or null when cancelled.
-Future<SavingsGoal?> showGoalFormSheet(BuildContext context,
-    {SavingsGoal? initial}) {
+
+Future<SavingsGoal?> showGoalFormSheet(
+  BuildContext context, {
+  SavingsGoal? initial,
+}) {
   return showModalBottomSheet<SavingsGoal>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppTheme.resolveColor(AppColors.paper),
+    backgroundColor: AppColors.paper,
     shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
     builder: (_) => _GoalForm(initial: initial),
   );
 }
@@ -26,18 +29,28 @@ class _GoalForm extends StatefulWidget {
 }
 
 class _GoalFormState extends State<_GoalForm> {
-  late final _nameCtrl = TextEditingController(text: widget.initial?.name ?? '');
+  late final _nameCtrl = TextEditingController(
+    text: widget.initial?.name ?? '',
+  );
   late final _amountCtrl = TextEditingController(
-      text: widget.initial == null
-          ? ''
-          : widget.initial!.target.toStringAsFixed(0));
+    text: widget.initial == null
+        ? ''
+        : widget.initial!.target.toStringAsFixed(0),
+  );
   late GoalCategory _category =
-      widget.initial?.category ?? GoalCategory.emergency;
-  late DateTime _date = widget.initial?.targetDate ??
+      widget.initial?.category ?? GoalCategory.values.first;
+  late DateTime _date =
+      widget.initial?.targetDate ??
       DateTime(DateTime.now().year, DateTime.now().month + 6);
   String? _error;
 
   bool get _isEdit => widget.initial != null;
+
+
+  List<GoalCategory> get _options {
+    final list = GoalCategory.values;
+    return list.contains(_category) ? list : [_category, ...list];
+  }
 
   @override
   void dispose() {
@@ -54,7 +67,10 @@ class _GoalFormState extends State<_GoalForm> {
       firstDate: now,
       lastDate: DateTime(now.year + 20),
     );
-    if (picked != null) setState(() => _date = DateTime(picked.year, picked.month));
+    // Keep the exact day the user picked.
+    if (picked != null) {
+      setState(() => _date = DateTime(picked.year, picked.month, picked.day));
+    }
   }
 
   void _submit() {
@@ -81,7 +97,9 @@ class _GoalFormState extends State<_GoalForm> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
@@ -94,23 +112,30 @@ class _GoalFormState extends State<_GoalForm> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppTheme.resolveColor(AppColors.border),
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              Row(children: [
-                Expanded(
-                  child: Text(_isEdit ? 'Edit goal' : 'Create new goal',
-                      style: AppTheme.heading(18)),
-                ),
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Icon(Icons.close,
-                      size: 20, color: AppTheme.resolveColor(AppColors.textMuted)),
-                ),
-              ]),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _isEdit ? 'Edit goal' : 'Create new goal',
+                      style: AppTheme.heading(18),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: const Icon(
+                      Icons.close,
+                      size: 20,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
               _label('Goal name'),
               const SizedBox(height: 6),
@@ -123,110 +148,136 @@ class _GoalFormState extends State<_GoalForm> {
               const SizedBox(height: 16),
               _label('Category'),
               const SizedBox(height: 8),
-              Row(children: [
-                for (final c in GoalCategory.values) ...[
-                  _categoryChip(c),
-                  const SizedBox(width: 10),
-                ],
-              ]),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [for (final c in _options) _categoryChip(c)],
+              ),
               const SizedBox(height: 16),
-              Row(children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _label('Target amount'),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _amountCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        style: AppTheme.body(14, weight: FontWeight.w600),
-                        decoration:
-                            _inputDeco('4,000').copyWith(prefixText: 'RM '),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _label('Target date'),
-                      const SizedBox(height: 6),
-                      GestureDetector(
-                        onTap: _pickDate,
-                        child: Container(
-                          height: 48,
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(
-                            color: AppTheme.resolveColor(AppColors.background),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppTheme.resolveColor(AppColors.border)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _label('Target amount'),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _amountCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
                           ),
-                          child: Text(fmtMonthYear(_date),
-                              style: AppTheme.body(14,
-                                  weight: FontWeight.w600,
-                                  color: AppTheme.resolveColor(AppColors.textMuted))),
+                          inputFormatters: [moneyFormatter],
+                          style: AppTheme.body(14, weight: FontWeight.w600),
+                          decoration: _inputDeco(
+                            '4,000',
+                          ).copyWith(prefixText: 'RM '),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ]),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _label('Target date'),
+                        const SizedBox(height: 6),
+                        GestureDetector(
+                          onTap: _pickDate,
+                          child: Container(
+                            height: 48,
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: AppColors.background,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Text(
+                              fmtDate(_date),
+                              style: AppTheme.body(
+                                14,
+                                weight: FontWeight.w600,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 14),
               Text(
                 'Tip: shorter timelines need bigger monthly contributions — '
                 'the AI assistant can help you check what\'s realistic.',
-                style: AppTheme.body(11, color: AppTheme.resolveColor(AppColors.textMuted)),
+                style: AppTheme.body(11, color: AppColors.textMuted),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(_error!,
-                    style: AppTheme.body(12,
-                        weight: FontWeight.w600,
-                        color: AppTheme.resolveColor(AppColors.terracottaDark))),
+                Text(
+                  _error!,
+                  style: AppTheme.body(
+                    12,
+                    weight: FontWeight.w600,
+                    color: AppColors.terracottaDark,
+                  ),
+                ),
               ],
               const SizedBox(height: 18),
-              Row(children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 48,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24)),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                        child: Text(
+                          'Cancel',
+                          style: AppTheme.body(
+                            13,
+                            weight: FontWeight.w700,
+                            color: AppColors.text,
+                          ),
+                        ),
                       ),
-                      child: Text('Cancel',
-                          style: AppTheme.body(13,
-                              weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.text))),
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: _submit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.resolveColor(AppColors.terracotta),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: _submit,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.terracotta,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                        child: Text(
+                          _isEdit ? 'Save goal' : 'Create goal',
+                          style: AppTheme.body(
+                            13,
+                            weight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                      child: Text(_isEdit ? 'Save goal' : 'Create goal',
-                          style: AppTheme.body(13,
-                              weight: FontWeight.w800, color: Colors.white)),
                     ),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ],
           ),
         ),
@@ -234,50 +285,69 @@ class _GoalFormState extends State<_GoalForm> {
     );
   }
 
-  Widget _label(String s) => Text(s,
-      style: AppTheme.body(12,
-          weight: FontWeight.w700, color: AppTheme.resolveColor(AppColors.textMuted)));
+  Widget _label(String s) => Text(
+    s,
+    style: AppTheme.body(
+      12,
+      weight: FontWeight.w700,
+      color: AppColors.textMuted,
+    ),
+  );
 
   InputDecoration _inputDeco(String hint) => InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: AppTheme.resolveColor(AppColors.background),
-        hintText: hint,
-        hintStyle: AppTheme.body(14,
-            weight: FontWeight.w500, color: AppTheme.resolveColor(AppColors.textFaint)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.border)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: AppTheme.resolveColor(AppColors.terracotta)),
-        ),
-      );
+    isDense: true,
+    filled: true,
+    fillColor: AppColors.background,
+    hintText: hint,
+    hintStyle: AppTheme.body(
+      14,
+      weight: FontWeight.w500,
+      color: AppColors.textFaint,
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.border),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.terracotta),
+    ),
+  );
 
   Widget _categoryChip(GoalCategory c) {
     final selected = _category == c;
     return GestureDetector(
       onTap: () => setState(() => _category = c),
       child: Container(
-        width: 46,
-        height: 46,
-        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: c.tint,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? AppTheme.resolveColor(AppColors.terracottaDark) : Colors.transparent,
+            color: selected ? AppColors.terracottaDark : Colors.transparent,
             width: 1.8,
           ),
         ),
-        child: Text(c.emoji, style: const TextStyle(fontSize: 22)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(c.emoji, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 6),
+            Text(
+              c.name,
+              style: AppTheme.body(
+                12,
+                weight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

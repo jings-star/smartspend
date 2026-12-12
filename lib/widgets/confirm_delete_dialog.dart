@@ -5,14 +5,7 @@ import '../theme/app_theme.dart';
 import 'outline_action_button.dart';
 import 'primary_button.dart';
 
-/// Generic "are you sure you want to delete this?" dialog.
-/// Returns true only if the user taps Delete.
-///
-///   final ok = await showConfirmDeleteDialog(
-///     context,
-///     title: 'Delete this category?',
-///     message: "This can't be undone.",
-///   );
+
 Future<bool> showConfirmDeleteDialog(
   BuildContext context, {
   required String title,

@@ -11,8 +11,8 @@ import '../utils/payment_validators.dart';
 import '../widgets/confirm_sheet.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/round_back_button.dart';
+import '../utils/money_input_formatter.dart';
 
-/// Used for both ADD (existing == null) and EDIT (existing != null).
 class PaymentMethodFormScreen extends StatefulWidget {
   final PaymentMethod? existing;
 
@@ -163,6 +163,7 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
       icon: Icons.delete_outline,
       title: 'Delete this payment method?',
       message: 'It will be removed from your payment methods.\n'
+          'Past transactions keep its name but are no longer linked to it.\n'
           'This cannot be undone.',
       confirmLabel: 'Delete',
     );
@@ -273,11 +274,11 @@ class _PaymentMethodFormScreenState extends State<PaymentMethodFormScreen> {
 
   Widget _limitSection() {
     return _section(
-      'MONTHLY LIMIT (RM, OPTIONAL)',
+      'MONTHLY LIMIT (OPTIONAL)',
       TextFormField(
         controller: _limitController,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+        inputFormatters: [moneyFormatter],
         style: AppTheme.body(14),
         cursorColor: AppTheme.resolveColor(AppColors.terracotta),
         decoration: _decoration(

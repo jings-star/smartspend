@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import '../models/transaction_item.dart';
 import '../models/tx_filter.dart';
 import '../services/category_store.dart';
+import '../services/payment_repository.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
+import '../utils/money_input_formatter.dart';
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -13,7 +15,6 @@ const _months = [
 
 String _fmt(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
-/// Opens the filter sheet. Returns the new filter, or null if dismissed.
 Future<TxFilter?> showFilterSheet(
   BuildContext context, {
   required TxFilter initial,
@@ -83,7 +84,6 @@ class _FilterSheetState extends State<_FilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // The same categories the user sees when adding a transaction.
     final allCats = CategoryStore.instance.names(true);
     final cats = _showAllCategories ? allCats : allCats.take(4).toList();
 
@@ -169,9 +169,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ]),
                     const _Label('Payment method'),
                     Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final m in kPaymentMethods)
-                        _chip(m, _f.paymentMethods.contains(m), AppTheme.resolveColor(AppColors.sage),
-                            () => _toggle(_f.paymentMethods, m,
+                      for (final m in PaymentRepository.instance.methods)
+                        _chip(m.title, _f.paymentMethods.contains(m.id), AppTheme.resolveColor(AppColors.sage),
+                            () => _toggle(_f.paymentMethods, m.id,
                                 (s) => setState(() => _f = _f.copyWith(paymentMethods: s)))),
                     ]),
                     const _Label('Sort by'),
@@ -278,6 +278,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [moneyFormatter],
           style: TextStyle(
               fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.resolveColor(AppColors.text)),
           decoration: InputDecoration(

@@ -12,14 +12,7 @@ typedef CategoryFormResult = ({String name, String emoji});
 
 const _defaultEmoji = '🏷️';
 
-/// Opens the add / edit category sheet.
-/// Returns the chosen name and emoji, or null if the user cancels.
-///
-/// [isDuplicate] is asked whether a name is already taken (so the form can
-/// show the error under the field instead of in a snackbar).
-///
-/// Looks the same as the recurring transaction sheet (same header, labels,
-/// field style and pinned buttons); only the content is different.
+
 Future<CategoryFormResult?> showCategoryFormSheet(
   BuildContext context, {
   String? initialName,
@@ -342,6 +335,7 @@ class _CategoryFormState extends State<_CategoryForm> {
               children: [
                 PrimaryButton(
                   label: _isEdit ? 'Save changes' : 'Add category',
+                  color: AppTheme.resolveColor(AppColors.sage),
                   onPressed: _save,
                 ),
                 const SizedBox(height: 10),

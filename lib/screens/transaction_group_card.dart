@@ -10,10 +10,8 @@ const _months = [
 ];
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/// Formats an amount with the currency selected in Preferences.
 String _rm(double v) => Money.format(v);
 
-/// One week block: header (week range + expense total) and day sections.
 class TransactionWeekCard extends StatelessWidget {
   final DateTime weekStart; // Monday
   final List<TransactionItem> items;
@@ -175,7 +173,10 @@ class _TxTile extends StatelessWidget {
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppTheme.resolveColor(AppColors.text))),
-                  Text(item.category,
+                  Text(
+                      item.isSplit
+                          ? '${item.category} · ${item.splitParts.length} splits'
+                          : item.category,
                       style:
                           TextStyle(fontSize: 11, color: AppTheme.resolveColor(AppColors.textMuted))),
                 ],

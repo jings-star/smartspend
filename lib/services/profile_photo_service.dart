@@ -17,12 +17,7 @@ class ProfilePhotoException implements Exception {
   String toString() => message;
 }
 
-/// Picks a profile picture and saves it on the user's profile document:
-///   users / {user id}   ->   photoBase64  (the picture turned into text)
-///
-/// The picture is shrunk to 400x400 first, so it stays small (about
-/// 30-100 KB). A Firestore document can hold about 1 MB, so it fits easily,
-/// and it needs no Firebase Storage (which requires the paid Blaze plan).
+
 class ProfilePhotoService {
   static final ImagePicker _picker = ImagePicker();
 
@@ -33,8 +28,7 @@ class ProfilePhotoService {
     return FirebaseFirestore.instance.collection('users').doc(uid);
   }
 
-  /// Lets the user pick a picture, shrinks it, and saves it.
-  /// Returns false if the user cancelled.
+
   static Future<bool> pickAndSave(PhotoSource source) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw ProfilePhotoException('Please log in first.');

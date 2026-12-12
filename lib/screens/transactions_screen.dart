@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/app_notification.dart';
 import '../models/transaction_item.dart';
 import '../models/tx_filter.dart';
 import '../services/transaction_repository.dart';
@@ -12,10 +13,12 @@ import 'transaction_details_screen.dart';
 import 'summary_card.dart';
 import 'transaction_group_card.dart';
 import 'quick_add_screen.dart';
+import 'scan_receipt_flow.dart';
 import 'notifications_screen.dart';
 // import 'app_shell.dart';
 import '../services/category_store.dart';
 import '../services/preferences_store.dart';
+import '../widgets/tax_relief_prompt.dart';
 
 const _monthNames = [
   'January',
@@ -49,14 +52,49 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   TxFilter _filter = const TxFilter();
 
+  // Search is separate from the filter sheet.
+  final TextEditingController _search = TextEditingController();
+  bool _searching = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) _search.clear();
+    });
+  }
+
+  /// True when the text matches the note, category, payment method,
+  /// amount, or any line of a split transaction.
+  bool _matchesQuery(TransactionItem t, String q) {
+    bool one(TransactionItem x) =>
+        x.title.toLowerCase().contains(q) ||
+        x.category.toLowerCase().contains(q) ||
+        x.paymentMethod.toLowerCase().contains(q) ||
+        x.amount.toStringAsFixed(2).contains(q);
+    if (one(t)) return true;
+    if ((t.splitTitle ?? '').toLowerCase().contains(q)) return true;
+    return t.isSplit && t.splitParts.any(one);
+  }
+
   String get _monthLabel => '${_monthNames[_month.month - 1]} ${_month.year}';
 
   void _shiftMonth(int delta) =>
       setState(() => _month = DateTime(_month.year, _month.month + delta));
 
   List<TransactionItem> get _visible {
-    final all = _repo.items;
-    final inMonth = _filter.hasDateRange
+    // Each split transaction is shown as ONE item; its lines are shown on the
+    // details screen.
+    final all = groupSplitLines(_repo.items);
+    final q = _search.text.trim().toLowerCase();
+    // While a filter is on or the user is typing a search, look through ALL
+    // months (not only the month shown at the top).
+    final inMonth = (_filter.isActive || q.isNotEmpty)
         ? all
         : all
               .where(
@@ -64,8 +102,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     t.date.year == _month.year && t.date.month == _month.month,
               )
               .toList();
-    return _filter.apply(inMonth);
+    final filtered = _filter.apply(inMonth);
+    if (q.isEmpty) return filtered;
+    return filtered.where((t) => _matchesQuery(t, q)).toList();
   }
+
+  /// Every transaction of the month shown at the top. The Income / Expense /
+  /// Balance cards use this, so a filter or a search never changes them.
+  List<TransactionItem> get _monthItems => groupSplitLines(_repo.items)
+      .where(
+        (t) => t.date.year == _month.year && t.date.month == _month.month,
+      )
+      .toList();
 
   /// Saves in the background and shows a message if it fails.
   void _save(Future<void> Function() action) {
@@ -88,8 +136,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
       );
       _addItems(added);
+    } else if (mode == AddMode.scan) {
+      final added = await startReceiptScan(context, existing: _repo.items);
+      _addItems(added);
     } else {
-      // TODO: build Scan receipt flow.
       final added = await Navigator.push<List<TransactionItem>>(
         context,
         MaterialPageRoute(builder: (_) => const QuickAddScreen()),
@@ -104,6 +154,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       () => _month = DateTime(added.first.date.year, added.first.date.month),
     );
     _save(() => _repo.addAll(added));
+    offerTaxRelief(context, added);
   }
 
   Future<void> _openDetails(TransactionItem t) async {
@@ -117,7 +168,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         await _openEdit(t);
         break;
       case TransactionDetailAction.delete:
-        _save(() => _repo.delete(t.id));
+        final ids = t.isSplit ? [for (final p in t.splitParts) p.id] : [t.id];
+        _save(() => _repo.deleteMany(ids));
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Transaction deleted')));
@@ -135,42 +187,61 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           date: t.date,
           category: t.category,
           paymentMethod: t.paymentMethod,
+          paymentMethodId: t.paymentMethodId,
           notes: t.title, // Notes field maps to title
+          splits: [
+            for (final p in t.splitParts)
+              SplitLine(
+                label: p.title == t.title ? '' : p.title,
+                amount: p.amount,
+              ),
+          ],
         ),
       ),
     );
     if (r == null || !mounted) return;
 
     final title = r.notes.isEmpty ? r.category : r.notes;
+    // Every saved line of this transaction (a split has several).
+    final oldIds = t.isSplit ? [for (final p in t.splitParts) p.id] : [t.id];
+    // Reuse the old ids first; only extra lines get new numbers.
+    final ids = [...oldIds.take(r.splits.length)];
+    if (ids.length < r.splits.length) {
+      ids.addAll(_repo.nextIds(r.splits.length - ids.length));
+    }
     final replacements = r.splits.isEmpty
         ? [
             TransactionItem(
-              id: t.id,
+              id: oldIds.first,
               title: title,
               category: r.category,
               amount: r.amount,
               type: r.type,
               date: r.date,
               paymentMethod: r.paymentMethod,
+              paymentMethodId: r.paymentMethodId,
               receiptPath: t.receiptPath,
             ),
           ]
         : [
             for (var i = 0; i < r.splits.length; i++)
               TransactionItem(
-                id: '${t.id}_$i',
-                title: title,
-                category: r.splits[i].category,
+                id: ids[i],
+                splitGroupId: ids.first,
+                splitTitle: title,
+                title: r.splits[i].label.isEmpty ? title : r.splits[i].label,
+                category: r.category,
                 amount: r.splits[i].amount,
                 type: r.type,
                 date: r.date,
                 paymentMethod: r.paymentMethod,
+                paymentMethodId: r.paymentMethodId,
                 receiptPath: t.receiptPath,
               ),
           ];
 
     setState(() => _month = DateTime(r.date.year, r.date.month));
-    _save(() => _repo.replace(t.id, replacements));
+    _save(() => _repo.replaceMany(oldIds, replacements));
   }
 
   Future<void> _openFilter() async {
@@ -190,17 +261,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         _repo,
         PreferencesStore.currency,
         CategoryStore.instance,
+        _search,
       ]),
       builder: (context, _) => _buildPage(context),
     );
   }
 
   Widget _buildPage(BuildContext context) {
-    final items = _visible;
-    final income = items
+    final items = _visible; // the list: filter / search result
+    final monthItems = _monthItems; // the cards: always the whole month
+    final income = monthItems
         .where((t) => t.type == TxType.income)
         .fold<double>(0, (s, t) => s + t.amount);
-    final expense = items
+    final expense = monthItems
         .where((t) => t.type == TxType.expense)
         .fold<double>(0, (s, t) => s + t.amount);
 
@@ -226,22 +299,46 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     style: AppTheme.heading(17, color: AppTheme.resolveColor(AppColors.text)),
                   ),
                   const Spacer(),
+                  // Search: type to find transactions.
                   _roundIcon(
-                    Icons.search,
+                    _searching ? Icons.close : Icons.search,
+                    _toggleSearch,
+                    active: _searching,
+                  ),
+                  const SizedBox(width: 8),
+                  // Filter: opens the filter sheet (separate from search).
+                  _roundIcon(
+                    Icons.filter_list_rounded,
                     _openFilter,
                     active: _filter.isActive,
                   ),
                   const SizedBox(width: 8),
-                  _roundIcon(
-                    Icons.notifications_none,
-                    () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                  // Red dot on the bell while there is an unread notification.
+                  ListenableBuilder(
+                    listenable: NotificationStore.instance,
+                    builder: (context, _) => _roundIcon(
+                      NotificationStore.instance.unreadCount > 0
+                          ? Icons.notifications
+                          : Icons.notifications_none,
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationsScreen(),
+                        ),
+                      ),
+                      badge: NotificationStore.instance.unreadCount > 0,
                     ),
                   ),
                 ],
               ),
             ),
+            if (_searching) ...[
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _SearchField(controller: _search),
+              ),
+            ],
             const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -341,26 +438,82 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     VoidCallback onTap, {
     bool filled = false,
     bool active = false,
+    bool badge = false, // small red dot (unread notifications)
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: filled ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.paper),
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: active ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: filled ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.paper),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.border),
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: filled
+                  ? Colors.white
+                  : (active ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.textMuted)),
+            ),
           ),
-        ),
-        child: Icon(
-          icon,
-          size: 16,
-          color: filled
-              ? Colors.white
-              : (active ? AppTheme.resolveColor(AppColors.terracotta) : AppTheme.resolveColor(AppColors.textMuted)),
-        ),
+          if (badge)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Container(
+                width: 11,
+                height: 11,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE53935),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppTheme.resolveColor(AppColors.background),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  final TextEditingController controller;
+  const _SearchField({required this.controller});
+
+  OutlineInputBorder _b(Color c) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: c),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      autofocus: true,
+      cursorColor: AppTheme.resolveColor(AppColors.terracotta),
+      style: AppTheme.body(13),
+      decoration: InputDecoration(
+        hintText: 'Search transactions...',
+        hintStyle:
+            AppTheme.body(13, color: AppTheme.resolveColor(AppColors.textFaint)),
+        filled: true,
+        fillColor: AppTheme.resolveColor(AppColors.paper),
+        prefixIcon: Icon(Icons.search,
+            size: 18, color: AppTheme.resolveColor(AppColors.terracottaDark)),
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        border: _b(AppTheme.resolveColor(AppColors.border)),
+        enabledBorder: _b(AppTheme.resolveColor(AppColors.border)),
+        focusedBorder: _b(AppTheme.resolveColor(AppColors.terracotta)),
       ),
     );
   }

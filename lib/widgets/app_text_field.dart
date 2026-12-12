@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Label on top, rounded box below, icon on the left.
-/// If isPassword is true, an eye button on the right shows/hides the text.
+
 class AppTextField extends StatefulWidget {
   final String label;
   final String hint;

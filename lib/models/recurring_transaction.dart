@@ -18,14 +18,11 @@ extension FrequencyX on Frequency {
       };
 }
 
-const paymentMethods = ['Card', 'Cash', 'Bank transfer', 'E-wallet'];
-
-// TODO: replace with the user's real categories (Categories page).
 const expenseCategories = [
   'Entertainment',
-  'Bills & Utilities',
+  'Bills',
   'Housing',
-  'Food & Drink',
+  'Food',
   'Shopping',
   'Transport',
   'Education',
@@ -38,6 +35,7 @@ const incomeCategories = [
   'Allowance',
   'Scholarship',
   'Freelance',
+  'Pocket Money',
   'Other',
 ];
 
@@ -53,14 +51,14 @@ CategoryStyle categoryStyleFor(String category) {
     case 'Entertainment':
       return CategoryStyle(
           Icons.movie_outlined, AppTheme.resolveColor(AppColors.goldTint), AppTheme.resolveColor(AppColors.gold));
-    case 'Bills & Utilities':
+    case 'Bills':
       return CategoryStyle(
           Icons.lightbulb_outline, AppTheme.resolveColor(AppColors.terracottaTint),
           AppTheme.resolveColor(AppColors.terracottaDark));
     case 'Housing':
       return CategoryStyle(
           Icons.home_outlined, AppTheme.resolveColor(AppColors.sageTint), AppTheme.resolveColor(AppColors.sage));
-    case 'Food & Drink':
+    case 'Food':
       return CategoryStyle(
           Icons.restaurant_outlined, AppTheme.resolveColor(AppColors.coralTint), AppTheme.resolveColor(AppColors.coral));
     case 'Shopping':
@@ -82,10 +80,10 @@ CategoryStyle categoryStyleFor(String category) {
     case 'Allowance':
     case 'Scholarship':
     case 'Freelance':
+    case 'Pocket Money':
       return CategoryStyle(Icons.account_balance_wallet_outlined,
           AppTheme.resolveColor(AppColors.sageTint), AppTheme.resolveColor(AppColors.sage));
     default:
-      // Any other category: use the icon chosen on the Category page.
       return CategoryStyle(CategoryStore.instance.iconFor(category),
           AppTheme.resolveColor(AppColors.backgroundDeep), AppTheme.resolveColor(AppColors.textMuted));
   }
@@ -99,10 +97,16 @@ class RecurringTransaction {
   final Frequency frequency;
   final String category;
   final DateTime startDate;
+
   final String paymentMethod;
+
+  final String? paymentMethodId;
   final String notes;
   final bool active;
   final bool remind;
+
+
+  final DateTime? lastGenerated;
 
   const RecurringTransaction({
     required this.id,
@@ -112,10 +116,12 @@ class RecurringTransaction {
     required this.frequency,
     required this.category,
     required this.startDate,
-    this.paymentMethod = 'Card',
+    this.paymentMethod = '',
+    this.paymentMethodId,
     this.notes = '',
     this.active = true,
     this.remind = true,
+    this.lastGenerated,
   });
 
   RecurringTransaction copyWith({
@@ -126,9 +132,11 @@ class RecurringTransaction {
     String? category,
     DateTime? startDate,
     String? paymentMethod,
+    String? paymentMethodId,
     String? notes,
     bool? active,
     bool? remind,
+    DateTime? lastGenerated,
   }) {
     return RecurringTransaction(
       id: id,
@@ -139,39 +147,79 @@ class RecurringTransaction {
       category: category ?? this.category,
       startDate: startDate ?? this.startDate,
       paymentMethod: paymentMethod ?? this.paymentMethod,
+      paymentMethodId: paymentMethodId ?? this.paymentMethodId,
       notes: notes ?? this.notes,
       active: active ?? this.active,
       remind: remind ?? this.remind,
+      lastGenerated: lastGenerated ?? this.lastGenerated,
     );
   }
 
-  /// The next date (today or later) this transaction is due.
+  DateTime get _startDay =>
+      DateTime(startDate.year, startDate.month, startDate.day);
+
+  DateTime occurrence(int n) {
+    final s = _startDay;
+    return switch (frequency) {
+      Frequency.daily => DateTime(s.year, s.month, s.day + n),
+      Frequency.weekly => DateTime(s.year, s.month, s.day + 7 * n),
+      Frequency.monthly => _addMonths(s, n),
+      Frequency.yearly => _addMonths(s, 12 * n),
+    };
+  }
+
+  int _indexOnOrAfter(DateTime day) {
+    final s = _startDay;
+    if (!day.isAfter(s)) return 0;
+
+    final days = DateTime.utc(day.year, day.month, day.day)
+        .difference(DateTime.utc(s.year, s.month, s.day))
+        .inDays;
+    var n = switch (frequency) {
+      Frequency.daily => days,
+      Frequency.weekly => days ~/ 7,
+      Frequency.monthly => (day.year - s.year) * 12 + day.month - s.month,
+      Frequency.yearly => day.year - s.year,
+    };
+    if (n < 0) n = 0;
+
+    while (occurrence(n).isBefore(day)) {
+      n++;
+    }
+    while (n > 0 && !occurrence(n - 1).isBefore(day)) {
+      n--;
+    }
+    return n;
+  }
+
+
+  List<DateTime> dueDatesUpTo(DateTime today, {int max = 366}) {
+    var from = _startDay;
+    final last = lastGenerated;
+    if (last != null) {
+      final after = DateTime(last.year, last.month, last.day + 1);
+      if (after.isAfter(from)) from = after;
+    }
+
+    final out = <DateTime>[];
+    var n = _indexOnOrAfter(from);
+    while (out.length < max) {
+      final d = occurrence(n++);
+      if (d.isAfter(today)) break;
+      out.add(d);
+    }
+    return out;
+  }
+
   DateTime get nextDue {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final start = DateTime(startDate.year, startDate.month, startDate.day);
-    if (!start.isBefore(today)) return start;
-
-    switch (frequency) {
-      case Frequency.daily:
-        return today;
-      case Frequency.weekly:
-        final diff = DateTime.utc(today.year, today.month, today.day)
-            .difference(DateTime.utc(start.year, start.month, start.day))
-            .inDays;
-        final steps = (diff / 7).ceil();
-        return DateTime(start.year, start.month, start.day + steps * 7);
-      case Frequency.monthly:
-        final n = (today.year - start.year) * 12 + (today.month - start.month);
-        var c = _addMonths(start, n);
-        if (c.isBefore(today)) c = _addMonths(start, n + 1);
-        return c;
-      case Frequency.yearly:
-        final n = today.year - start.year;
-        var c = _addMonths(start, n * 12);
-        if (c.isBefore(today)) c = _addMonths(start, (n + 1) * 12);
-        return c;
+    var from = DateTime(now.year, now.month, now.day);
+    final last = lastGenerated;
+    if (last != null) {
+      final after = DateTime(last.year, last.month, last.day + 1);
+      if (after.isAfter(from)) from = after;
     }
+    return occurrence(_indexOnOrAfter(from));
   }
 
   int get daysUntilDue {
@@ -181,7 +229,6 @@ class RecurringTransaction {
     return DateTime.utc(due.year, due.month, due.day).difference(today).inDays;
   }
 
-  /// Amount converted to a per-month figure (for the monthly total).
   double get monthlyAmount => switch (frequency) {
         Frequency.daily => amount * 365 / 12,
         Frequency.weekly => amount * 52 / 12,
@@ -198,7 +245,7 @@ DateTime _addMonths(DateTime d, int n) {
   return DateTime(year, month, d.day > lastDay ? lastDay : d.day);
 }
 
-// ---------- formatting helpers ----------
+
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -219,13 +266,12 @@ String formatMoney(double v) {
   return '$whole.${parts[1]}';
 }
 
-/// Symbol of the user's preferred currency. Amounts are only labelled with it,
-/// not converted.
+
 String currencySymbol() {
   const symbols = {
     'MYR': 'RM',
     'USD': r'$',
-    'SGD': r'S$',
+    'SGD': r'$',
     'JPY': '¥',
     'EUR': '€',
     'GBP': '£',

@@ -9,10 +9,12 @@ import 'package:flutter/material.dart';
 import '../services/profile_photo_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../utils/validators.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/round_back_button.dart';
+
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -37,26 +39,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _saving = false;
   bool _loading = true;
 
-  // Password change flow:
-  //   1) user types the current password
-  //   2) when they stop typing, it is checked automatically
-  //   3) if correct, New / Confirm fields unlock
-  //   4) on "Save Changes" a confirmation popup is shown first
+
   bool _currentVerified = false;
   bool _verifying = false;
   String? _currentError;
   Timer? _verifyTimer;
-  int _verifyId = 0; // lets us ignore results of outdated checks
-  String _lastCurrent = ''; // last text seen in the current-password field
+  int _verifyId = 0;
+  String _lastCurrent = '';
 
-  Uint8List? _photo; // picture saved in Firestore
+  Uint8List? _photo;
   bool _photoBusy = false;
 
   User? get _user => FirebaseAuth.instance.currentUser;
 
-  /// Only email+password accounts can change their password here.
-  /// (Google sign-in accounts manage it in their Google account.)
-  /// The email itself can never be edited on this screen.
+
   bool get _hasPassword =>
       _user?.providerData.any((p) => p.providerId == 'password') ?? false;
 
@@ -70,18 +66,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _load();
   }
 
-  /// Runs on every keystroke in "Current password": locks the new-password
-  /// fields again, then checks the password automatically once the user
-  /// stops typing for a moment.
+
   void _onCurrentChanged() {
-    // A TextEditingController also notifies on cursor/focus changes. Ignore
-    // those, or they cancel the check that is running and start a new one
-    // forever.
+
     if (_currentPw.text == _lastCurrent) return;
     _lastCurrent = _currentPw.text;
 
     _verifyTimer?.cancel();
-    _verifyId++; // any check still running is now outdated
+    _verifyId++;
 
     if (_currentVerified || _currentError != null || _verifying) {
       setState(() {
@@ -95,8 +87,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       });
     }
 
-    // Firebase passwords are at least 6 characters, so don't bother
-    // checking anything shorter.
+
     if (_currentPw.text.length >= 6) {
       _verifyTimer = Timer(const Duration(milliseconds: 700), _verifyCurrent);
     }
@@ -105,7 +96,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _load() async {
     final user = _user;
     if (user == null) {
-      // Guests should never reach this screen, but be safe.
       if (mounted) Navigator.pop(context);
       return;
     }
@@ -154,10 +144,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  // ---------------------------------------------------------------- photo
 
-  /// Tap the avatar: choose from gallery, take a photo, or remove it.
-  /// The picture is saved straight away (no need to press "Save Changes").
   Future<void> _changePhoto() async {
     if (_photoBusy) return;
 
@@ -211,9 +198,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         final saved = await ProfilePhotoService.pickAndSave(
           action == 'camera' ? PhotoSource.camera : PhotoSource.gallery,
         );
-        if (!saved) return; // cancelled (finally still resets _photoBusy)
+        if (!saved) return;
       }
-      // Reload the picture from Firestore.
       final doc = await _doc.get();
       if (mounted) {
         setState(() {
@@ -232,11 +218,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  // ------------------------------------------------------------- password
 
-  /// Checks the current password with Firebase (called automatically after
-  /// the user stops typing). If correct, unlocks the New password / Confirm
-  /// fields.
   Future<void> _verifyCurrent() async {
     final user = _user;
     final pw = _currentPw.text;
@@ -278,7 +260,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  /// Popup asked before the password is really changed.
+  /// change pwd confirmation popup
   Future<bool> _confirmPasswordChange() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -316,10 +298,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return ok ?? false;
   }
 
-  // ----------------------------------------------------------------- save
 
   Future<void> _save() async {
-    // The user typed something in the password section but never verified.
     final touchedPassword =
         _hasPassword &&
         _showPassword &&
@@ -346,7 +326,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
-    // Ask for confirmation BEFORE saving anything.
     if (changingPassword) {
       final confirmed = await _confirmPasswordChange();
       if (!confirmed || !mounted) return;
@@ -355,7 +334,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _saving = true);
 
     try {
-      // 1) Nickname + phone (merge: true keeps photoBase64 and other fields)
       final nickname = _nickname.text.trim();
       await user.updateDisplayName(nickname);
       await _doc.set({
@@ -363,7 +341,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'phone': _phone.text.trim(),
       }, SetOptions(merge: true));
 
-      // 2) Password (the current password was already verified above)
       if (changingPassword) {
         await user.updatePassword(_newPw.text);
       }
@@ -400,20 +377,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   // ----------------------------------------------------------- validators
 
-  String? _validateNew(String? v) {
-    if (!_showPassword || !_currentVerified) return null;
-    final value = v ?? '';
-    if (value.isEmpty) return null; // not changing the password
-    if (value.length < 8) return 'Use at least 8 characters';
-    if (value == _currentPw.text) {
-      return 'New password must be different from the current one';
-    }
-    return null;
+String? _validateNew(String? v) {
+  if (!_showPassword || !_currentVerified) return null;
+  final value = v ?? '';
+  if (value.isEmpty) return null;
+  final error = Validators.newPassword(value);
+  if (error != null) return error;
+  if (value == _currentPw.text) {
+    return 'New password must be different with old password!';
   }
+  return null;
+}
 
-  // ------------------------------------------------------------------ UI
 
-  /// Status text under the "Current password" field (checked automatically).
   Widget _statusRow() {
     Widget status;
     if (_verifying) {
@@ -466,8 +442,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  /// Live "Passwords match / do not match" text under the confirm field,
-  /// in the same style as the "Password verified" text.
+// check password match
   Widget _matchRow() {
     return AnimatedBuilder(
       animation: Listenable.merge([_newPw, _confirmPw]),
@@ -508,7 +483,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  /// Greys out and blocks taps/focus on a field until [enabled] is true.
   Widget _lockable({required bool enabled, required Widget child}) {
     return Opacity(
       opacity: enabled ? 1 : 0.45,
@@ -710,7 +684,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 }
 
-/// Label on the left, value on the right, all in one rounded box.
 class _InlineField extends StatelessWidget {
   final String label;
   final TextEditingController controller;

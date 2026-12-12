@@ -42,7 +42,7 @@ class SummaryCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              Money.format(amount), // symbol follows the selected currency
+              Money.format(amount),
               style: AppTheme.heading(16, color: amountColor),
             ),
           ),

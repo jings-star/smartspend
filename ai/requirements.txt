@@ -1,4 +1,7 @@
 fastapi
 uvicorn[standard]
 firebase-admin
-anthropic
+python-dotenv
+scikit-learn
+pandas
+joblib

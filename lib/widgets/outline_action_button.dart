@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// White pill button with a colored border ("Back to login", "Cancel").
 class OutlineActionButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
